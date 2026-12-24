@@ -29,7 +29,7 @@ def alternatives(schedule, start, end):
     best, count = set(), Counter()
     for stops in schedule.values():
         pairs = [(a, b) for a in starts for b in ends
-                 if a in stops and b in stops and stops[a]["station_no"] < stops[b]["station_no"]]
+                 if a in stops and b in stops and stops[a][0] < stops[b][0]]
         count.update(pairs)
         best.update(pairs[:1])  # list each train under its most useful pair only
     best.discard((start, end))

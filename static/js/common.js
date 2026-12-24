@@ -41,7 +41,6 @@ function switchTab(tab) {
   const tabs = ['pnr', 'trains', 'live', 'delay'];
   document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', tabs[i] === tab));
   tabs.forEach(t => $('tab-' + t).classList.toggle('active', t === tab));
-  if (tab === 'delay') checkModelStatus();
 }
 
 for (const id of ['travelDate', 'delayDate']) $(id).value = $(id).min = todayIST();

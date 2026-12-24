@@ -1,0 +1,5 @@
+# Only for build_data.py and the tests
+-r requirements.txt
+pandas
+pyarrow
+pytest

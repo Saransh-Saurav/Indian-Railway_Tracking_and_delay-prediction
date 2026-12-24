@@ -1,9 +1,3 @@
-async function checkModelStatus() {
-  const { ready } = await getJSON('/model_status').catch(() => ({ ready: false }));
-  $('delay-model-notice').style.display = ready ? 'none' : 'block';
-  $('delayBtn').disabled = !ready;
-}
-
 async function predictDelay() {
   const trainNo = $('delayTrainNo').value || $('delayTrainInput').value.match(/\d{3,5}/)?.[0];
   const station = $('delayStationCode').value || $('delayStationInput').value.trim().split(' ')[0].toUpperCase();
@@ -39,8 +33,9 @@ async function predictDelay() {
         <div style="text-align:center;"><div style="font-size:0.6rem;color:${c.text};opacity:0.6;margin-bottom:2px;">STATION</div><div style="font-size:0.8rem;font-weight:700;color:${c.text};">${d.station}</div></div>
         <div style="text-align:right;"><div style="font-size:0.6rem;color:${c.text};opacity:0.6;margin-bottom:2px;">DAY</div><div style="font-size:0.8rem;font-weight:700;color:${c.text};">${d.day_of_week}</div></div>
       </div>
+      ${d.mode === 'forecast' ? `<p style="font-size:0.8rem;color:${c.text};margin-top:0.75rem;">Usually ${d.usual_delay} min here. Over 30 min late on ${d.late_chance}% of runs. On its worst days (1 in 10), ${d.bad_day} min or more.</p>` : ''}
     </div>
-    <p style="font-size:0.7rem;color:#94a3b8;text-align:center;margin-top:0.6rem;">${d.source_note} Results are approximate.</p>
+    <p style="font-size:0.7rem;color:#94a3b8;text-align:center;margin-top:0.6rem;">${d.source_note}</p>
   </div>`;
   });
 }

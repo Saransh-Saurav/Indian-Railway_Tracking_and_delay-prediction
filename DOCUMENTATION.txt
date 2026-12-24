@@ -1,0 +1,375 @@
+INDIAN RAILWAY TRACKER
+Feature documentation
+
+
+ABOUT THIS DOCUMENT
+
+This document describes what the Indian Railway Tracker does, how each feature
+behaves, and why it was built that way. No knowledge of the code is needed to
+follow it. Readers who want to look inside will find the matching files at the
+end of each feature. For installation steps, see README.md.
+
+Contents
+   1.  What the application does
+   2.  Station and train search
+   3.  Finding trains between two stations
+   4.  Trains from nearby stations
+   5.  Live running status
+   6.  Delay forecast
+   7.  PNR status
+   8.  Recent searches and quick routes
+   9.  What happens when something goes wrong
+  10.  Saving API requests
+  11.  Privacy and security
+  12.  Where the data comes from
+  13.  How the parts fit together
+  14.  Testing
+  15.  Known limits
+  16.  Words used in this document
+
+
+1. WHAT THE APPLICATION DOES
+
+A train journey in India raises the same few questions. Which trains go there?
+Is my ticket confirmed? Where is the train now? How late will it be? The answers
+usually sit on different websites. This application brings them together on one
+page with four tabs:
+
+   PNR Status      Is my booking confirmed?
+   Train Search    Which trains can I take, and from which station?
+   Live Status     Where is the train right now?
+   Delay Predict   How late is this train likely to be?
+
+Below the tabs are the visitor's own recent searches and a few common routes.
+There is no account to create, and the page also works on a phone.
+
+This is an unofficial educational project. It is not connected with Indian
+Railways or IRCTC, and it does not sell tickets.
+
+
+2. STATION AND TRAIN SEARCH
+
+Every box that asks for a station or a train offers suggestions as you type. The
+list covers 8,963 stations and 8,720 trains.
+
+You can type a code or a name, or only part of a name. "CNB" and "kanpur" both
+lead to Kanpur Central. For a train, you can also use where it starts or ends:
+"howrah rajdhani" finds train 12301, although its official short name is
+"KOLKATA RAJDHNI" and does not mention Howrah.
+
+Old and alternative names work too. Many stations have been renamed, but people
+still use the names they grew up with:
+
+   Mughal Sarai    finds   PT DEEN DAYAL UPADHYAY JN
+   Allahabad       finds   PRAYAGRAJ JN
+   Bengaluru       finds   KSR BANGALORE CY JN
+
+The order of the suggestions matters. An exact code always comes first. After
+that, stations with more trains come before quieter ones, so "delhi" puts New
+Delhi at the top.
+
+Choosing a suggestion fills in the box and remembers the station's code. If you
+then edit the text, the remembered code is cleared, so the application never
+searches for a station you have changed your mind about.
+
+Suggestions come from files stored with the application, so they do not use up
+any API requests. The page also waits for a short pause in your typing (0.15
+seconds) before it looks anything up.
+
+Files: search.py, static/js/autocomplete.js, data/stations.json,
+data/trains.json
+
+
+3. FINDING TRAINS BETWEEN TWO STATIONS
+
+Choose a starting station, a destination and a travel date. The result lists the
+direct trains that run on that date. Each train shows:
+
+   - its name, number and type, such as Superfast Express
+   - departure time, journey time and arrival time
+   - the days of the week it runs
+   - a Live Status button that opens the live tab for that train
+
+The date starts as today, and past dates are refused. When you search for today,
+any train whose scheduled departure has already gone by is marked "Departure
+time passed". It stays in the list because a late train may still be catchable.
+
+"Today" always means today in India, even if the visitor or the server is in
+another time zone.
+
+Files: static/js/trains.js, the /trains_between route in app.py
+
+
+4. TRAINS FROM NEARBY STATIONS
+
+Large cities have several stations, and a search between two particular ones can
+come back empty even when many trains connect the cities. New Delhi to Lokmanya
+Tilak Terminus is one example: there may be no direct train, while trains leave
+Hazrat Nizamuddin for Bandra Terminus every day.
+
+Each search therefore also looks at the other stations in both cities. The
+results are grouped by where you would board:
+
+   From H NIZAMUDDIN
+      to PANVEL                   11 in timetable
+      to BANDRA TERMINUS           7 in timetable
+      to KALYAN JN                 5 in timetable
+   From DELHI CANTT
+      to BANDRA TERMINUS           3 in timetable
+
+Opening a row shows the trains that run on your chosen date. The number beside
+it counts trains on any day of the week, so fewer may appear when you open it.
+
+A train that stops at several stations in a city could fill the list with
+near-repeats. To avoid that, each train decides on one row only, the most useful
+one: the station you asked for if possible, and otherwise the main ones first.
+
+The city groups are written by hand and cover 21 cities, including Delhi,
+Mumbai, Kolkata, Chennai, Bengaluru, Hyderabad, Patna, Varanasi and Lucknow.
+Elsewhere, only the direct search applies.
+
+Why it works this way: the railway data service has its own city-wide search. In
+a comparison on 24 December 2026 for Delhi to Mumbai, it returned 6 trains while
+the IRCTC website listed 14, and it left out Hazrat Nizamuddin. The application
+uses its own timetable to find the groups, and asks the service only about the
+rows a visitor opens.
+
+Files: alternatives.py, static/js/trains.js
+
+
+5. LIVE RUNNING STATUS
+
+Enter a train number, or pick a train by name, to follow it along its route. The
+result shows:
+
+   - how late the train is overall
+   - its current station, average speed and the time of the last update
+   - every station on the route, with scheduled times
+   - actual times, delay and platform number where they are known
+
+The current station is marked "HERE". Stations already passed are faded, and
+places the train passes without stopping are shown smaller, so the real stops
+stand out.
+
+If the train is not running at the moment, the page says so.
+
+Files: static/js/live.js, the /live_status route in app.py
+
+
+6. DELAY FORECAST
+
+Choose a train, a station on its route and a date. The answer depends on the
+date:
+
+   - For today, if live information is available, you see the latest live delay.
+   - Otherwise, you see a forecast from a machine learning model.
+
+A forecast contains four figures. This is train 12301 at Kanpur Central for
+Friday 8 January 2027:
+
+   Predicted delay     16 min    the model's estimate for that date
+   Usual delay         10 min    the middle value of all past runs
+   Over 30 min late    20%       how often it was seriously late
+   Worst days          83 min    1 run in 10 was at least this late
+
+The result is also given a colour and a label:
+
+   up to 5 minutes      On Time
+   6 to 30 minutes      Slightly Delayed
+   31 to 90 minutes     Moderately Delayed
+   over 90 minutes      Highly Delayed
+
+How the forecast is made
+
+The application holds a summary of past delays for each train at each station,
+taken from 36.5 million records between February 2025 and February 2026. The
+model starts from that summary and adjusts it using:
+
+   - the train's usual delay on that day of the week
+   - the day of the week and the month
+   - how far along its route the station is
+   - how bad its worst days are, and how often it is seriously late
+
+The model is a gradient boosting model from the scikit-learn library. It learned
+from about 1.5 million sampled delays.
+
+How accurate it is
+
+To test it fairly, a model was trained only on records up to December 2025 and
+then asked about 300,000 delays from January and February 2026. This copies real
+use, where the past is known and the future is not.
+
+   Method                             Average error
+   Always guess "on time"             41.7 minutes
+   Usual delay of the train           26.3 minutes
+   Machine learning model             26.2 minutes
+
+These numbers deserve an honest reading. Past delays are very useful for
+forecasting, but the model is only slightly better than simply quoting the
+train's usual delay. Its main benefit is that the forecast responds to the date.
+Delays are often caused by events that nobody can know in advance, so a forecast
+is a guide and not a promise.
+
+Differences between months should be read with extra care, because the records
+cover only about one year.
+
+A train needs at least 10 past records at a station before a forecast is given.
+About 81% of all train and station pairs meet this. For the rest, the
+application says there are too few records rather than guessing.
+
+Files: delays.py, train_delay_model.py, static/js/delay.js, data/stops.json,
+model/delay_model.joblib
+
+
+7. PNR STATUS
+
+A PNR is the 10-digit number given to every reserved railway booking. Enter it
+to see:
+
+   - the train, travel class and journey date
+   - the boarding station and destination, with full names
+   - whether the final passenger chart has been prepared
+   - each passenger's status when booked and now
+   - the fare, when it is available
+
+Confirmed, waiting-list and cancelled passengers have different colours, so a
+group booking can be checked quickly. The box accepts digits only, and an
+incomplete number is rejected before any request is sent.
+
+Files: static/js/pnr.js, the /check route in app.py
+
+
+8. RECENT SEARCHES AND QUICK ROUTES
+
+The last five successful searches from any tab are listed below the main panel.
+Clicking one opens the right tab, fills in the form and runs the search again.
+Travel dates are not saved, so a repeated search uses the date currently shown
+in the form.
+
+The list is stored only in the visitor's own browser. The Clear button removes
+it. On a shared computer this is worth using, because the list can include PNR
+numbers.
+
+Quick Routes offers three common journeys that can be searched with one click.
+
+Files: static/js/recent.js
+
+
+9. WHAT HAPPENS WHEN SOMETHING GOES WRONG
+
+Errors are explained in plain language in the place where the result would have
+been:
+
+   The data service rejects the key      "The API key was rejected."
+   The number or station is unknown      "No data found."
+   The train is not running              "This train is not running right now."
+   The request allowance is used up      "The API request limit is used up."
+   The service does not answer           "The railway data service is not
+                                          responding."
+
+A nearby-station row that fails to load can be closed and opened again to retry.
+If live information is unavailable, the delay tab uses its forecast instead of
+showing an error.
+
+
+10. SAVING API REQUESTS
+
+Live railway information comes from a service whose free plan allows 500 requests
+a month, so the application avoids asking for the same thing twice:
+
+   - Station and train suggestions, nearby-station groups and forecasts use
+     stored files and need no requests.
+   - The answer to a train search is remembered for 6 hours.
+   - A live status is remembered for 60 seconds.
+   - A nearby-station row makes a request only when it is opened.
+
+Failed requests are not remembered, so a temporary fault does not linger.
+Remembered answers are kept in the server's memory and are lost when it restarts.
+
+
+11. PRIVACY AND SECURITY
+
+   - The secret API keys stay on the server and are never sent to the browser.
+     They are kept in a file named .env, which is excluded from version control.
+   - The application has no user accounts and no database of visitors.
+   - PNR numbers are passed to an outside PNR service to get the answer. The
+     application does not store them on its server.
+   - Station codes, train numbers, PNR numbers and dates are checked before an
+     outside service is contacted.
+   - Text received from outside services is made harmless before it is displayed,
+     so it cannot run code in the visitor's browser.
+
+
+12. WHERE THE DATA COMES FROM
+
+   RailRadar API            train searches and live running status
+   RapidAPI PNR service     PNR status
+   Kaggle "Indian Railways - Delay Dataset" (MIT licence)
+                            station names, train names, timetable, past delays
+
+The Kaggle data is processed in advance into three compact files in the data
+folder. The original download is about 1 GB, while the finished files total
+about 8 MB. The build_data.py program repeats this step when newer data is
+needed, and train_delay_model.py then retrains the model.
+
+
+13. HOW THE PARTS FIT TOGETHER
+
+   Browser            the page, styles, and one script for each tab
+      |
+   Flask server       app.py checks each request and chooses the source
+      |
+      +-- stored files      suggestions, nearby stations, forecasts
+      +-- RailRadar         train search, live status
+      +-- PNR service       PNR status
+
+The browser talks only to the application's own server, which contacts the
+outside services when needed.
+
+   app.py                  web addresses, outside services, remembered answers
+   search.py               station and train suggestions
+   alternatives.py         nearby stations
+   delays.py               forecasts and delay labels
+   build_data.py           prepares the stored data
+   train_delay_model.py    tests and trains the model
+
+The model's inputs are prepared by a single function, used both in training and
+in the running application. An earlier version prepared them in two places that
+had drifted apart, which made its forecasts unreliable.
+
+
+14. TESTING
+
+The project has 32 automated checks. They confirm, among other things, that:
+
+   - common searches and old station names find the right place
+   - every station code in the city groups is real
+   - nearby stations respect the direction of travel
+   - repeated searches use only one request
+   - invalid input never reaches an outside service
+   - forecasts are sensible and change with the date
+
+The checks use a stand-in for the outside services, so they are free to run and
+work without an internet connection.
+
+
+15. KNOWN LIMITS
+
+   - Only direct trains are shown. Journeys with a change are not planned.
+   - Tickets cannot be booked, and seat availability is not shown.
+   - Station and train names use the railway's own short forms, such as
+     "KOLKATA RAJDHNI".
+   - The delay records end in February 2026, and the stored timetable comes from
+     the same dataset. Newer trains may be missing from suggestions, nearby stations and forecasts.
+   - Live information depends on outside services and can be late or unavailable.
+     Check official sources before travelling.
+
+
+16. WORDS USED IN THIS DOCUMENT
+
+   API          A way for one program to ask another for information.
+   IRCTC        The company that sells Indian railway tickets online.
+   PNR          The 10-digit number that identifies a railway booking.
+   Chart        The final passenger list, prepared shortly before departure.
+   Station code The short official code of a station, such as NDLS for New Delhi.
+   Model        A program that has learned patterns from past examples.

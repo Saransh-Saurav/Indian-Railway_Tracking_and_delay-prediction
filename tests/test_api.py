@@ -53,3 +53,35 @@ def test_api_errors_are_clear_and_not_cached(api):
     assert "limit" in get("/live_status?train=12301").json["error"]
     api.status = 200
     assert get("/live_status?train=12301").status_code == 200
+
+
+TOMORROW = (web.today_ist() + web.timedelta(days=1)).isoformat()
+
+
+def test_forecast_is_sensible_and_free(api):
+    result = get(f"/predict_delay?train=12301&station=CNB&date={TOMORROW}").json
+    assert 0 <= result["predicted_delay"] < 30 < result["bad_day"]
+    assert api.calls == []
+
+
+def test_today_falls_back_to_history_when_train_is_not_running(api):
+    api.status = 422
+    assert get("/predict_delay?train=12301&station=CNB").json["mode"] == "forecast"
+
+
+def test_live_delay_prefers_the_chosen_station():
+    data = {"delayMinutes": 40, "route": [{"stationCode": "CNB", "delayArrival": 0}]}
+    assert web.live_delay({"data": data}, "CNB")["predicted_delay"] == 0
+    assert web.live_delay({"data": data}, "NDLS")["predicted_delay"] == 40
+
+
+@pytest.mark.parametrize("query, status", [
+    ("train=12301&station=MAS", 404), ("train=99999&station=CNB", 404), ("train=12301&station=CNB&date=2020-01-01", 400),
+])
+def test_forecast_errors(query, status):
+    assert get(f"/predict_delay?{query}").status_code == status
+
+
+def test_forecast_changes_with_the_date():
+    days = [web.date(2027, 1, 4) + web.timedelta(days=30 * i + i) for i in range(12)]
+    assert len({web.forecast("12566", "CNB", day)["predicted_delay"] for day in days}) > 1

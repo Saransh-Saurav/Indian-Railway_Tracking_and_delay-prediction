@@ -19,7 +19,7 @@ def test_delhi_to_mumbai_matches_irctc():
 
 
 def test_direction_and_best_pair():
-    schedule = {"1": {"NZM": {"station_no": 1}, "BDTS": {"station_no": 5}, "BVI": {"station_no": 4}}}
+    schedule = {"1": {"NZM": [1], "BDTS": [5], "BVI": [4]}}
     assert alternatives(schedule, "NDLS", "LTT") == [("NZM", "BDTS", 1)]
     assert alternatives(schedule, "LTT", "NDLS") == []
 

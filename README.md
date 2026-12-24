@@ -1,6 +1,6 @@
 # 🚂 Indian Railway Tracker
 
-A full-featured Indian Railway tracking web app with **PNR status checking**, **train search**, **live running status**, and **ML-powered delay prediction**. Built with Flask and deployed on Vercel.
+A full-featured Indian Railway tracking web app with **PNR status checking**, **train search**, **live running status**, and **delay forecasts from 36 million past records**. Built with Flask and deployed on Vercel.
 
 🔗 **Live Demo**: [railway-delay-prediction.vercel.app](https://railway-delay-prediction.vercel.app)
 
@@ -23,14 +23,18 @@ A full-featured Indian Railway tracking web app with **PNR status checking**, **
 - Search by train number or train name
 - See current position and delay information
 
-### ⚡ Delay Prediction (ML-Powered)
-- Predict expected delay for any train at any station on a given date
-- Uses a trained **scikit-learn** model with features like:
-  - Train number & type
-  - Station sequence & distance from origin
-  - Scheduled arrival hour
-  - Day of week & month
-- Color-coded results: 🟢 On Time · 🟠 Slightly Delayed · 🟡 Moderately Delayed · 🔴 Highly Delayed
+### ⚡ Delay Forecast (ML)
+- Predicts the delay for a train, station and date with a scikit-learn gradient boosting model
+- Also shows the usual delay, the bad-day delay, and how often it runs over 30 minutes late
+- Shows the live delay instead when the train is running today
+
+Average error on 300,000 records from January and February 2026, using only earlier data:
+
+| Method | Average error |
+|---|---|
+| Always guess 0 | 41.7 min |
+| Usual delay (simple baseline) | 26.3 min |
+| ML model (used here) | 26.2 min |
 
 ---
 
@@ -39,8 +43,8 @@ A full-featured Indian Railway tracking web app with **PNR status checking**, **
 | Layer | Technology |
 |-------|-----------|
 | **Backend** | Python, Flask |
+| **ML** | scikit-learn, NumPy |
 | **Frontend** | HTML, CSS, JavaScript |
-| **ML Model** | scikit-learn, joblib, NumPy |
 | **APIs** | RapidAPI (PNR Status), RailRadar API |
 | **Deployment** | Vercel (Serverless Python) |
 
@@ -49,24 +53,18 @@ A full-featured Indian Railway tracking web app with **PNR status checking**, **
 ## 📁 Project Structure
 
 ```
-railway-delay-prediction/
-├── app.py                     # Flask application (routes & API logic)
-├── train_delay_model.py       # Script to train the delay prediction model
-├── download_delay_dataset.py  # Script to download training data
-├── requirements.txt           # Python dependencies
-├── vercel.json                # Vercel deployment configuration
-├── Procfile                   # Process file for Heroku (optional)
-├── runtime.txt                # Python runtime version
-├── .env.example               # Environment variable template
-├── model/
-│   ├── delay_model.joblib     # Trained ML model
-│   ├── meta.json              # Model metadata & station schedule lookup
-│   ├── le_train.joblib        # Label encoder - train numbers
-│   ├── le_type.joblib         # Label encoder - train types
-│   └── le_zone.joblib         # Label encoder - railway zones
-├── templates/
-│   └── index.html             # Frontend UI
-└── static/                    # Static assets
+├── app.py               # Routes and railway API calls
+├── search.py            # Station and train search
+├── alternatives.py      # Trains from nearby stations
+├── delays.py            # Delay forecasts
+├── train_delay_model.py # Tests and trains the delay model
+├── model/               # Trained model
+├── build_data.py        # Builds the files in data/
+├── data/                # Stations, trains, and stops with delay history
+├── static/              # CSS, images, and one JavaScript file per tab
+├── templates/index.html
+├── DOCUMENTATION.txt    # Every feature explained
+└── tests/
 ```
 
 ---
@@ -115,19 +113,16 @@ railway-delay-prediction/
 
 ---
 
-## 🤖 Training the Delay Model
+## 🔄 Refreshing the Data
 
-The delay prediction model can be retrained with fresh data:
+This downloads about 1 GB from the [Kaggle delay dataset](https://www.kaggle.com/datasets/rxydenxd/indian-railways-delay-dataset) (MIT licence) into `raw/`:
 
 ```bash
-# Step 1: Download the latest delay dataset
-python download_delay_dataset.py
-
-# Step 2: Train the model
+pip install -r requirements-dev.txt
+python build_data.py
 python train_delay_model.py
+python -m pytest
 ```
-
-The trained model and metadata are saved to the `model/` directory.
 
 ---
 
@@ -155,8 +150,7 @@ The `vercel.json` file handles all routing configuration automatically.
 | `/check?pnr=XXXXXXXXXX` | GET | Check PNR status |
 | `/trains_between?from=NDLS&to=HWH&date=YYYY-MM-DD` | GET | Search trains between stations |
 | `/live_status?train=12301` | GET | Get live running status |
-| `/predict_delay?train=12301&station=CNB&date=2025-01-15` | GET | Predict delay (ML) |
-| `/model_status` | GET | Check if ML model is loaded |
+| `/predict_delay?train=12301&station=CNB&date=YYYY-MM-DD` | GET | Live delay today, or the ML forecast |
 | `/health` | GET | Health check |
 
 ---
@@ -165,7 +159,7 @@ The `vercel.json` file handles all routing configuration automatically.
 
 | PNR Status | Train Search | Delay Prediction |
 |:---:|:---:|:---:|
-| Check real-time PNR status | Find trains between stations | ML-powered delay forecasting |
+| Check real-time PNR status | Find trains between stations | Forecasts from past delays |
 
 ---
 

@@ -36,3 +36,6 @@ instance/
 
 # Logs
 *.log
+
+# Downloaded datasets
+raw/
