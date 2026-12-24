@@ -845,3 +845,6 @@ input::placeholder {
 .alt-trains { padding: 0 0.8rem 0.8rem; }
 
 .tc-left { font-size: 0.65rem; background: #f1f5f9; color: #64748b; padding: 2px 6px; border-radius: 4px; }
+
+.map-link { display: inline-block; margin-top: 8px; padding: 6px 12px; border-radius: 8px; background: rgba(255, 255, 255, 0.16); color: white; font-size: 0.82rem; font-weight: 600; text-decoration: none; }
+.map-link:hover { background: rgba(255, 255, 255, 0.28); }

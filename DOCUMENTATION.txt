@@ -18,14 +18,15 @@ Contents
    6.  Delay forecast
    7.  PNR status
    8.  Recent searches and quick routes
-   9.  What happens when something goes wrong
-  10.  Saving API requests
-  11.  Privacy and security
-  12.  Where the data comes from
-  13.  How the parts fit together
-  14.  Testing
-  15.  Known limits
-  16.  Words used in this document
+   9.  Rail map
+  10.  What happens when something goes wrong
+  11.  Saving API requests
+  12.  Privacy and security
+  13.  Where the data comes from
+  14.  How the parts fit together
+  15.  Testing
+  16.  Known limits
+  17.  Words used in this document
 
 
 1. WHAT THE APPLICATION DOES
@@ -33,7 +34,7 @@ Contents
 A train journey in India raises the same few questions. Which trains go there?
 Is my ticket confirmed? Where is the train now? How late will it be? The answers
 usually sit on different websites. This application brings them together on one
-page with four tabs:
+page with four tabs, and adds a map of the railway network:
 
    PNR Status      Is my booking confirmed?
    Train Search    Which trains can I take, and from which station?
@@ -255,7 +256,41 @@ Quick Routes offers three common journeys that can be searched with one click.
 Files: static/js/recent.js
 
 
-9. WHAT HAPPENS WHEN SOMETHING GOES WRONG
+9. RAIL MAP
+
+The rail map opens from the link under the page title. It fills the whole screen
+and shows India's railway stations over a satellite picture.
+
+The map holds 8,873 stations. Showing all of them at once would hide the country
+under dots, so the map starts with the busiest stations and reveals smaller ones
+as you zoom in. Busier stations have larger dots. Station names and railway
+lines appear once you are close enough to read them.
+
+   - Search for a station by code, name or old name, and the map flies to it.
+   - Click a station to see its name, code and number of trains.
+   - "Trains from here" and "Trains to here" open the train search with that
+     station already filled in.
+   - The Satellite button switches to a plain dark map, which is easier to read
+     in a city.
+   - The controls at the lower right zoom, turn the map, and find your own
+     location if your browser allows it.
+
+How station positions were checked: positions come from Wikidata, where anyone
+can edit them, so mistakes are possible. Each one was compared with the
+timetable. If two neighbouring stops are 10 km apart by rail, they cannot be
+300 km apart on the map. Fourteen stations failed this test. Those stations, and
+others with no known position, are placed on the line between their neighbours
+and marked "Approximate position". This applies to 411 stations. Another 90
+could not be placed and are not on the map.
+
+Country borders are not drawn, because different countries draw some of them
+differently.
+
+Files: build_map.py, templates/map.html, static/js/map.js, static/css/map.css,
+data/map_stations.json
+
+
+10. WHAT HAPPENS WHEN SOMETHING GOES WRONG
 
 Errors are explained in plain language in the place where the result would have
 been:
@@ -272,7 +307,7 @@ If live information is unavailable, the delay tab uses its forecast instead of
 showing an error.
 
 
-10. SAVING API REQUESTS
+11. SAVING API REQUESTS
 
 Live railway information comes from a service whose free plan allows 500 requests
 a month, so the application avoids asking for the same thing twice:
@@ -287,7 +322,7 @@ Failed requests are not remembered, so a temporary fault does not linger.
 Remembered answers are kept in the server's memory and are lost when it restarts.
 
 
-11. PRIVACY AND SECURITY
+12. PRIVACY AND SECURITY
 
    - The secret API keys stay on the server and are never sent to the browser.
      They are kept in a file named .env, which is excluded from version control.
@@ -300,20 +335,23 @@ Remembered answers are kept in the server's memory and are lost when it restarts
      so it cannot run code in the visitor's browser.
 
 
-12. WHERE THE DATA COMES FROM
+13. WHERE THE DATA COMES FROM
 
    RailRadar API            train searches and live running status
    RapidAPI PNR service     PNR status
    Kaggle "Indian Railways - Delay Dataset" (MIT licence)
                             station names, train names, timetable, past delays
+   Wikidata (public domain) station positions
+   OpenFreeMap              map background, from OpenStreetMap data
+   EOxCloudless 2016        satellite picture (CC BY 4.0)
 
-The Kaggle data is processed in advance into three compact files in the data
+The Kaggle data is processed in advance into compact files in the data
 folder. The original download is about 1 GB, while the finished files total
-about 8 MB. The build_data.py program repeats this step when newer data is
+less than 9 MB. The build_data.py program repeats this step when newer data is
 needed, and train_delay_model.py then retrains the model.
 
 
-13. HOW THE PARTS FIT TOGETHER
+14. HOW THE PARTS FIT TOGETHER
 
    Browser            the page, styles, and one script for each tab
       |
@@ -331,6 +369,7 @@ outside services when needed.
    alternatives.py         nearby stations
    delays.py               forecasts and delay labels
    build_data.py           prepares the stored data
+   build_map.py            prepares the station positions
    train_delay_model.py    tests and trains the model
 
 The model's inputs are prepared by a single function, used both in training and
@@ -338,9 +377,9 @@ in the running application. An earlier version prepared them in two places that
 had drifted apart, which made its forecasts unreliable.
 
 
-14. TESTING
+15. TESTING
 
-The project has 32 automated checks. They confirm, among other things, that:
+The project has 35 automated checks. They confirm, among other things, that:
 
    - common searches and old station names find the right place
    - every station code in the city groups is real
@@ -348,12 +387,13 @@ The project has 32 automated checks. They confirm, among other things, that:
    - repeated searches use only one request
    - invalid input never reaches an outside service
    - forecasts are sensible and change with the date
+   - known stations appear in the right place on the map
 
 The checks use a stand-in for the outside services, so they are free to run and
 work without an internet connection.
 
 
-15. KNOWN LIMITS
+16. KNOWN LIMITS
 
    - Only direct trains are shown. Journeys with a change are not planned.
    - Tickets cannot be booked, and seat availability is not shown.
@@ -365,7 +405,7 @@ work without an internet connection.
      Check official sources before travelling.
 
 
-16. WORDS USED IN THIS DOCUMENT
+17. WORDS USED IN THIS DOCUMENT
 
    API          A way for one program to ask another for information.
    IRCTC        The company that sells Indian railway tickets online.

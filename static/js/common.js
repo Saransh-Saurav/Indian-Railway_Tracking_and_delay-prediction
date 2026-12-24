@@ -42,5 +42,3 @@ function switchTab(tab) {
   document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', tabs[i] === tab));
   tabs.forEach(t => $('tab-' + t).classList.toggle('active', t === tab));
 }
-
-for (const id of ['travelDate', 'delayDate']) $(id).value = $(id).min = todayIST();

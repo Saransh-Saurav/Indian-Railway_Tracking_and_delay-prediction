@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rail Map - Indian Railway Tracker</title>
+  <link rel="icon" href="{{ url_for('static', filename='images/train-icon.png') }}" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.1/dist/maplibre-gl.css" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/map.css') }}" />
+</head>
+
+<body>
+  <div id="map"></div>
+
+  <header class="panel search-bar">
+    <a href="/" title="Back to the tracker"><img src="{{ url_for('static', filename='images/train-icon.png') }}" alt="" />Rail Map</a>
+    <input type="text" id="mapSearch" placeholder="Search for a station…" aria-label="Search for a station" autocomplete="off" />
+    <div class="autocomplete-list" id="mapSearchList" style="display:none;"></div>
+  </header>
+
+  <div class="panel side-bar">
+    <button id="layerButton" aria-pressed="true" title="Switch between satellite and dark map">
+      <svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5" /></svg>Satellite
+    </button>
+  </div>
+
+  <aside class="panel station-card" id="stationCard" aria-live="polite" hidden>
+    <button class="close" id="closeCard" aria-label="Close">×</button>
+    <h1 id="stationName"></h1>
+    <p id="stationInfo"></p>
+    <div class="links">
+      <a id="fromLink">Trains from here</a>
+      <a id="toLink">Trains to here</a>
+    </div>
+  </aside>
+
+  <div class="panel legend">
+    <span><i style="width:12px;height:12px"></i>Major station</span>
+    <span><i></i>Station</span>
+    <span><i class="line"></i>Railway line</span>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/autocomplete.js') }}"></script>
+  <script type="module" src="{{ url_for('static', filename='js/map.js') }}"></script>
+</body>
+
+</html>

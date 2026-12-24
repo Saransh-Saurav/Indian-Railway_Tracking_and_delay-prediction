@@ -50,10 +50,3 @@ async function stationLabel(code) {
     return s?.code === code.trim().toUpperCase() ? `${s.name} (${s.code})` : code;
   } catch { return code; }
 }
-
-const trainLabel = t => `${t.code} – ${t.name}`;
-autocomplete('fromInput', 'fromList', '/api/stations', { codeId: 'fromCode' });
-autocomplete('toInput', 'toList', '/api/stations', { codeId: 'toCode' });
-autocomplete('delayStationInput', 'delayStationList', '/api/stations', { codeId: 'delayStationCode', label: s => `${s.name} (${s.code})` });
-autocomplete('delayTrainInput', 'delayTrainList', '/api/trains', { codeId: 'delayTrainNo', label: trainLabel });
-autocomplete('liveTrainInput', 'liveTrainList', '/api/trains', { label: trainLabel, onPick: () => checkLiveStatus() });

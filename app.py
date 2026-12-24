@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 from threading import Lock
 
 from cachetools import TTLCache, cached
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, jsonify, render_template, request, send_from_directory
 from dotenv import load_dotenv
 
 from alternatives import alternatives
@@ -75,6 +75,16 @@ def api_failed(error):
 @app.route("/")
 def index():
     return render_template("index.html")
+
+
+@app.route("/map")
+def rail_map():
+    return render_template("map.html")
+
+
+@app.route("/api/map/stations")
+def map_stations():
+    return send_from_directory("data", "map_stations.json", max_age=86400)
 
 
 @app.route("/api/stations")

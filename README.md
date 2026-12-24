@@ -23,6 +23,10 @@ A full-featured Indian Railway tracking web app with **PNR status checking**, **
 - Search by train number or train name
 - See current position and delay information
 
+### 🗺️ Rail Map
+- 8,873 stations on a satellite or dark map, with search
+- Open a train search from any station
+
 ### ⚡ Delay Forecast (ML)
 - Predicts the delay for a train, station and date with a scikit-learn gradient boosting model
 - Also shows the usual delay, the bad-day delay, and how often it runs over 30 minutes late
@@ -60,6 +64,7 @@ Average error on 300,000 records from January and February 2026, using only earl
 ├── train_delay_model.py # Tests and trains the delay model
 ├── model/               # Trained model
 ├── build_data.py        # Builds the files in data/
+├── build_map.py         # Builds the station positions for the map
 ├── data/                # Stations, trains, and stops with delay history
 ├── static/              # CSS, images, and one JavaScript file per tab
 ├── templates/index.html
@@ -120,6 +125,7 @@ This downloads about 1 GB from the [Kaggle delay dataset](https://www.kaggle.com
 ```bash
 pip install -r requirements-dev.txt
 python build_data.py
+python build_map.py
 python train_delay_model.py
 python -m pytest
 ```
@@ -144,6 +150,8 @@ The `vercel.json` file handles all routing configuration automatically.
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/` | GET | Main web interface |
+| `/map` | GET | Rail map |
+| `/api/map/stations` | GET | Station positions |
 | `/api/stations?q=kanpur` | GET | Search all stations |
 | `/api/trains?q=rajdhani` | GET | Search all trains |
 | `/api/alternatives?from=NDLS&to=LTT` | GET | Other station pairs in the same cities |
