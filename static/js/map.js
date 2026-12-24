@@ -1,4 +1,5 @@
 import * as maplibregl from 'https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.1/dist/maplibre-gl.mjs';
+import { TRAIN_KINDS, addTrains } from './map-trains.js';
 
 const $ = id => document.getElementById(id);
 const getData = async url => (await fetch(url)).json();
@@ -107,13 +108,18 @@ async function addStations() {
     id: 'selected', type: 'circle', source: 'stations', filter: ['==', ['get', 'code'], ''],
     paint: { 'circle-radius': 13, 'circle-opacity': 0, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 },
   });
-  for (const layer of ['stations', 'stops']) {
+}
+
+function addClicks() {
+  const layers = ['trains', 'stops', 'stations']; // the first match wins
+  for (const layer of layers) {
     map.on('mouseenter', layer, () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = ''; });
   }
   map.on('click', e => {
-    const [hit] = map.queryRenderedFeatures(e.point, { layers: ['stops', 'stations'] });
-    if (hit) showStation(hit.properties.code);
+    const hits = map.queryRenderedFeatures(e.point, { layers });
+    const hit = layers.map(id => hits.find(h => h.layer.id === id)).find(Boolean);
+    if (hit) (hit.layer.id === 'trains' ? showTrain : showStation)(hit.properties.code);
   });
 }
 
@@ -127,7 +133,8 @@ function element(tag, text, properties) {
 function showCard(title, info, links) {
   $('cardTitle').textContent = title;
   $('cardInfo').textContent = info;
-  $('cardLinks').replaceChildren(...links.map(([text, href]) => element('a', text, { href })));
+  $('cardLinks').replaceChildren(...links.map(([text, action]) => (
+    typeof action === 'string' ? element('a', text, { href: action }) : element('button', text, { onclick: action }))));
   $('cardList').replaceChildren();
   $('card').hidden = false;
 }
@@ -139,9 +146,18 @@ function row(title, side, detail, onclick) {
 }
 
 const select = code => map.setFilter('selected', ['==', ['get', 'code'], code]);
+const liveMarker = new maplibregl.Marker({ element: element('div', '', { className: 'live-marker' }) });
 const clock = minutes => new Date(minutes * 60000).toISOString().slice(11, 16);
 
+// Rings the chosen train and fades the others
+function focus(code) {
+  map.setFilter('train-ring', ['==', ['get', 'code'], code || '']);
+  map.setPaintProperty('trains', 'icon-opacity', code ? ['case', ['==', ['get', 'code'], code], 1, 0.3] : 1);
+}
+
 function clearRoute() {
+  liveMarker.remove();
+  focus(null);
   map.getSource('route').setData(collection([]));
   map.getSource('stops').setData(collection([]));
 }
@@ -162,6 +178,23 @@ async function showStation(code, fly) {
     row(`${t.code} ${t.name}`, t.time === null ? '' : clock(t.time), t.route, () => showTrain(t.code))));
 }
 
+// Uses one API request, so it runs only when asked for
+async function showLive(number) {
+  $('cardInfo').textContent = 'Checking live position…';
+  const reply = await getData(`/live_status?train=${number}`).catch(() => ({ error: 'Could not load the live position.' }));
+  if (current !== number) return;
+  if (reply.error) { $('cardInfo').textContent = reply.error; return; }
+  const { currentLocation, delayMinutes, route = [] } = reply.data || reply;
+  const code = currentLocation?.stationCode;
+  const place = (await stations).get(code);
+  const name = place?.name || route.find(s => s.stationCode === code)?.stationName || 'an unknown station';
+  const late = delayMinutes > 0 ? `${delayMinutes} min late` : 'On time';
+  $('cardInfo').textContent = `Live: ${late}, near ${name}`;
+  if (!place) return;
+  liveMarker.setLngLat([place.lng, place.lat]).addTo(map);
+  map.flyTo({ center: [place.lng, place.lat], zoom: 9 });
+}
+
 async function showTrain(number) {
   current = number;
   await ready;
@@ -171,7 +204,9 @@ async function showTrain(number) {
   clearRoute();
   if (route.error) return showCard(number, route.error, []);
   const { stops, line } = route;
-  showCard(`${number} ${route.name}`, `${stops.length} stops · ${stops.at(-1).km} km`, [['Live status', `/?train=${number}`]]);
+  showCard(`${number} ${route.name}`, `${stops.length} stops · ${stops.at(-1).km} km`, 
+    [['Live position', () => showLive(number)], ['Full live status', `/?train=${number}`]]);
+  focus(number);
   $('cardList').replaceChildren(...stops.map(s => {
     const time = s.depart ?? s.arrive;
     return row(s.name, clock(time), `Day ${Math.floor(time / 1440) + 1} · ${s.km} km`, () => showStation(s.code, true));
@@ -200,12 +235,31 @@ $('layerButton').onclick = ({ currentTarget }) => {
   map.setLayoutProperty('satellite', 'visibility', show ? 'visible' : 'none');
 };
 
+if (innerWidth <= 720) $('legend').open = false; // leaves room for the map on a phone
+
 const ready = map.once('load').then(async () => {
   addBackground();
   addBorders();
   await addRailways();
   await addStations();
+  addTrains(map, count => { $('trainCount').textContent = `${count.toLocaleString('en-IN')} trains now (estimated)`; })
+    .catch(() => { $('trainCount').textContent = 'Trains could not be loaded'; });
+  addClicks();
 });
+
+// The legend doubles as a filter: click a kind of train to hide or show it
+const shown = new Set(TRAIN_KINDS.keys());
+$('trainKinds').replaceChildren(...TRAIN_KINDS.map(({ name, color }, i) => {
+  const button = element('button', name, { onclick: async () => {
+    if (!shown.delete(i)) shown.add(i);
+    button.setAttribute('aria-pressed', shown.has(i));
+    await ready;
+    map.setFilter('trains', ['in', ['get', 'kind'], ['literal', [...shown]]]);
+  } });
+  button.setAttribute('aria-pressed', 'true');
+  button.style.setProperty('--color', color);
+  return button;
+}));
 
 autocomplete('mapSearch', 'mapSearchList', '/api/search', {
   onPick: item => ('route' in item ? showTrain(item.code) : showStation(item.code, true)),

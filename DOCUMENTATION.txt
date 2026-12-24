@@ -276,6 +276,24 @@ The map holds 8,873 stations. Showing all of them at once would hide the country
 under dots, so it starts with the busiest and reveals smaller ones as you zoom
 in. Busier stations have larger dots.
 
+Moving trains. Small coloured trains show where each train should be right now.
+Zoomed out, each is seen from above and points the way it is going. Zoomed in, it
+becomes a round train logo with its number. The colour gives the kind of train,
+and the list in the corner explains the colours. Clicking a kind there hides or
+shows it. Clicking a train draws its route, rings it in white and fades the
+others.
+
+These positions are ESTIMATES, not satellite tracking. No free service gives the
+position of every train at once. The application takes the timetable, adds the
+delay each train usually has at each stop, and works out how far along its route
+it should be. A train that is unusually late or cancelled today will therefore be
+shown in the wrong place. Trains with no past records, about 1,600 of them, are
+not shown, because their running days are unknown.
+
+"Live position" on a train's card asks the railway data service about that one
+train. It then marks the last reported station with a pulsing green dot and shows
+the actual delay. This uses one request, so it happens only when you click.
+
 How routes are drawn: a fast train may run for hundreds of kilometres between
 stops, and a straight line between them would be misleading. Slow trains stop at
 almost every station, so the application uses them to learn which stations lie
@@ -299,7 +317,7 @@ and marked "Approximate position". This applies to 411 stations. Another 90
 could not be placed and are not on the map.
 
 Files: build_map.py, build_borders.py, railmap.py, templates/map.html,
-static/js/map.js, static/css/map.css, and the map files in data/
+static/js/map.js, static/js/map-trains.js, static/css/map.css, and the map files in data/
 
 
 10. WHAT HAPPENS WHEN SOMETHING GOES WRONG
@@ -329,6 +347,8 @@ a month, so the application avoids asking for the same thing twice:
    - The answer to a train search is remembered for 6 hours.
    - A live status is remembered for 60 seconds.
    - A nearby-station row makes a request only when it is opened.
+   - Moving trains on the map are worked out from stored files. Only the "Live
+     position" button makes a request.
 
 Failed requests are not remembered, so a temporary fault does not linger.
 Remembered answers are kept in the server's memory and are lost when it restarts.
@@ -394,7 +414,7 @@ had drifted apart, which made its forecasts unreliable.
 
 15. TESTING
 
-The project has 39 automated checks. They confirm, among other things, that:
+The project has 43 automated checks. They confirm, among other things, that:
 
    - common searches and old station names find the right place
    - every station code in the city groups is real
@@ -405,6 +425,7 @@ The project has 39 automated checks. They confirm, among other things, that:
    - known stations appear in the right place on the map
    - the national outline and all 36 states and territories are present
    - a route is the same line in both directions
+   - only trains running that day appear on the map
 
 The checks use a stand-in for the outside services, so they are free to run and
 work without an internet connection.

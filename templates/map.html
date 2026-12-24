@@ -33,13 +33,13 @@
     <div class="list" id="cardList"></div>
   </aside>
 
-  <div class="panel legend">
-    <span><i style="width:12px;height:12px"></i>Major station</span>
-    <span><i></i>Station</span>
+  <details class="panel legend" id="legend" open>
+    <summary id="trainCount">Loading trains…</summary>
+    <div id="trainKinds"></div>
+    <span><i></i>Station (larger = busier)</span>
     <span><i class="line"></i>Railway line</span>
     <span><i class="line route"></i>Selected train</span>
-    <span><i class="line border"></i>State border</span>
-  </div>
+  </details>
 
   <script src="{{ url_for('static', filename='js/autocomplete.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/map.js') }}"></script>

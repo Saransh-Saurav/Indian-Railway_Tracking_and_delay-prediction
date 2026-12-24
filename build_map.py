@@ -9,7 +9,7 @@ from statistics import median
 import pandas as pd
 import requests
 
-from build_data import CODE_ALIASES, read, save
+from build_data import CODE_ALIASES, read, read_delays, save
 
 # Every station code with coordinates on Wikidata (public domain, CC0)
 QUERY = "SELECT ?code ?coord WHERE { ?s wdt:P5696 ?code; wdt:P625 ?coord. }"
@@ -97,6 +97,14 @@ def build_network(routes):
     return network, paths
 
 
+def running_days(delays):
+    """{train: weekdays it starts on (Monday is 0)}, taken from the dates of its past runs."""
+    runs = delays[["train_no", "date"]].drop_duplicates()
+    counts = runs.groupby(["train_no", runs.date.dt.dayofweek], observed=True).size().unstack(fill_value=0)
+    often = counts.ge(counts.max(axis=1) / 2, axis=0)  # ignores a rare extra run
+    return {train: [day for day in range(7) if often.at[train, day]] for train in often.index}
+
+
 def minutes(day, time):
     """Minutes since midnight of the train's first day, or None."""
     if not time:
@@ -141,6 +149,10 @@ def main():
         timetable[s.train_no].append([s.station_name, minutes(s.arrival_day, s.arrival_time),
                                       minutes(s.departure_day, s.departure_time), round(s.distance)])
     save("timetable", timetable)
+
+    types = read("train_details").drop_duplicates("train_no").set_index("train_no").type_code.str.removesuffix("-TRAINS")
+    days = running_days(read_delays())
+    save("running", {t: [types.get(t, "EXP"), days[t]] for t in timetable if t in days})
 
 
 if __name__ == "__main__":

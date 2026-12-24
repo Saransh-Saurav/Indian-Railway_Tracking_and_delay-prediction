@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 
 from alternatives import alternatives
 from delays import STOPS, delay_status, forecast, live_delay
-from railmap import TIMETABLE, route_line, trains_at
+from railmap import TIMETABLE, route_line, trains_at, trains_now
 from search import STATIONS, TRAINS, search
 
 STATION_NAMES = {s["code"]: s["name"] for s in STATIONS}
@@ -25,9 +25,13 @@ RAILAPI_KEY  = os.getenv("RAILAPI_KEY", "")
 PNR_HOST  = "irctc-indian-railway-pnr-status.p.rapidapi.com"
 RAIL_BASE = "https://api.railradar.in/v1"
 
+def now_ist():
+    """The time in India. Hosting servers usually run on UTC, which is 5.5 hours behind."""
+    return datetime.now(timezone(timedelta(hours=5, minutes=30)))
+
+
 def today_ist():
-    """Today in India. Hosting servers usually run on UTC, which is 5.5 hours behind."""
-    return datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+    return now_ist().date()
 
 
 def parse_day():
@@ -87,6 +91,16 @@ def rail_map():
 @app.route("/api/map/<any(stations, network, borders):name>")
 def map_data(name):
     return send_from_directory("data", f"map_{name}.json", max_age=86400)
+
+
+@cached(TTLCache(maxsize=1, ttl=10), lock=Lock())
+def moving_trains():
+    return trains_now(now_ist())
+
+
+@app.route("/api/map/trains")
+def map_trains():
+    return jsonify(moving_trains())
 
 
 @app.route("/api/search")

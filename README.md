@@ -25,6 +25,7 @@ A full-featured Indian Railway tracking web app with **PNR status checking**, **
 
 ### 🗺️ Rail Map
 - 8,873 stations and the railway network on a satellite or dark map
+- Moving trains with small train icons, at positions estimated from the timetable and usual delays
 - Search a train to see its route, stops and times
 - Click a station to list its trains
 - India's official outline and all states and union territories
@@ -66,7 +67,7 @@ Average error on 300,000 records from January and February 2026, using only earl
 ├── train_delay_model.py # Tests and trains the delay model
 ├── model/               # Trained model
 ├── build_data.py        # Builds the files in data/
-├── railmap.py           # Train routes for the map
+├── railmap.py           # Train routes and moving trains for the map
 ├── build_map.py         # Builds station positions, routes and lines
 ├── build_borders.py     # Builds the national and state borders
 ├── data/                # Stations, trains, and stops with delay history
@@ -157,6 +158,7 @@ The `vercel.json` file handles all routing configuration automatically.
 | `/` | GET | Main web interface |
 | `/map` | GET | Rail map |
 | `/api/map/stations`, `/network`, `/borders` | GET | Map layers |
+| `/api/map/trains` | GET | Estimated positions of the trains running now |
 | `/api/search?q=12301` | GET | Trains and stations together |
 | `/api/trains/12301/route` | GET | Stops and route line |
 | `/api/stations/CNB/trains` | GET | Trains at a station |
