@@ -24,8 +24,10 @@ A full-featured Indian Railway tracking web app with **PNR status checking**, **
 - See current position and delay information
 
 ### 🗺️ Rail Map
-- 8,873 stations on a satellite or dark map, with search
-- Open a train search from any station
+- 8,873 stations and the railway network on a satellite or dark map
+- Search a train to see its route, stops and times
+- Click a station to list its trains
+- India's official outline and all states and union territories
 
 ### ⚡ Delay Forecast (ML)
 - Predicts the delay for a train, station and date with a scikit-learn gradient boosting model
@@ -64,7 +66,9 @@ Average error on 300,000 records from January and February 2026, using only earl
 ├── train_delay_model.py # Tests and trains the delay model
 ├── model/               # Trained model
 ├── build_data.py        # Builds the files in data/
-├── build_map.py         # Builds the station positions for the map
+├── railmap.py           # Train routes for the map
+├── build_map.py         # Builds station positions, routes and lines
+├── build_borders.py     # Builds the national and state borders
 ├── data/                # Stations, trains, and stops with delay history
 ├── static/              # CSS, images, and one JavaScript file per tab
 ├── templates/index.html
@@ -126,6 +130,7 @@ This downloads about 1 GB from the [Kaggle delay dataset](https://www.kaggle.com
 pip install -r requirements-dev.txt
 python build_data.py
 python build_map.py
+python build_borders.py
 python train_delay_model.py
 python -m pytest
 ```
@@ -151,7 +156,10 @@ The `vercel.json` file handles all routing configuration automatically.
 |----------|--------|-------------|
 | `/` | GET | Main web interface |
 | `/map` | GET | Rail map |
-| `/api/map/stations` | GET | Station positions |
+| `/api/map/stations`, `/network`, `/borders` | GET | Map layers |
+| `/api/search?q=12301` | GET | Trains and stations together |
+| `/api/trains/12301/route` | GET | Stops and route line |
+| `/api/stations/CNB/trains` | GET | Trains at a station |
 | `/api/stations?q=kanpur` | GET | Search all stations |
 | `/api/trains?q=rajdhani` | GET | Search all trains |
 | `/api/alternatives?from=NDLS&to=LTT` | GET | Other station pairs in the same cities |

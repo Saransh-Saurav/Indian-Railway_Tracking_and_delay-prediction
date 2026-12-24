@@ -1,8 +1,10 @@
-"""Build data/map_stations.json: python build_map.py [download folder]. Run build_data.py first."""
+"""Build the map files in data/: python build_map.py [download folder]. Run build_data.py first."""
+import heapq
 import json
 import math
-from collections import Counter
+from collections import Counter, defaultdict
 from io import StringIO
+from statistics import median
 
 import pandas as pd
 import requests
@@ -58,6 +60,51 @@ def estimate(routes, places):
     return {code: position for code, (_, position) in best.items()}
 
 
+def find_path(network, start, end, limit):
+    """Shortest way through the network (Dijkstra's algorithm), or None if it is longer than `limit` km."""
+    queue, done = [(0, start, (start,))], set()
+    while queue:
+        distance, code, path = heapq.heappop(queue)
+        if code == end:
+            return path
+        if code not in done:
+            done.add(code)
+            for neighbour, length in network[code].items():
+                if neighbour not in done and distance + length <= limit:
+                    heapq.heappush(queue, (distance + length, neighbour, (*path, neighbour)))
+    return None
+
+
+def build_network(routes):
+    """Split long hops of fast trains into the small steps of slow trains.
+
+    Going from the shortest hop to the longest: if the smaller steps already connect two stations over about
+    the same distance, the hop is that path. If not, it is a new piece of line.
+    """
+    hops = defaultdict(list)
+    for route in routes:
+        for (a, km_a), (b, km_b) in zip(route, route[1:]):
+            if km_b > km_a and a != b:
+                hops[min(a, b), max(a, b)].append(km_b - km_a)
+    network, paths = defaultdict(dict), {}
+    for (a, b), lengths in sorted(hops.items(), key=lambda h: median(h[1])):
+        length = median(lengths)
+        path = find_path(network, a, b, length * 1.05 + 1)
+        if path:
+            paths[f"{a} {b}"] = path[1:-1]
+        else:
+            network[a][b] = network[b][a] = length
+    return network, paths
+
+
+def minutes(day, time):
+    """Minutes since midnight of the train's first day, or None."""
+    if not time:
+        return None
+    hour, minute = time.split(":")[:2]
+    return (int(day) - 1) * 1440 + int(hour) * 60 + int(minute)
+
+
 def main():
     with open("data/stations.json", encoding="utf-8") as f:
         stations = json.load(f)
@@ -81,6 +128,19 @@ def main():
         for s in stations if (position := places.get(s["code"]) or guessed.get(s["code"]))
     ])
     print("estimated:", len(guessed))
+
+    places.update(guessed)
+    network, paths = build_network([[s for s in route if s[0] in places] for route in routes])
+    save("map_network", [
+        [[round(v, 4) for v in reversed(places[c])] for c in (a, b)] for a in network for b in network[a] if a < b
+    ])
+    save("paths", paths)
+    # {train: [[station, arrival, departure, km from the start]]}
+    timetable = defaultdict(list)
+    for s in schedule.itertuples():
+        timetable[s.train_no].append([s.station_name, minutes(s.arrival_day, s.arrival_time),
+                                      minutes(s.departure_day, s.departure_time), round(s.distance)])
+    save("timetable", timetable)
 
 
 if __name__ == "__main__":

@@ -8,8 +8,13 @@ autocomplete('delayStationInput', 'delayStationList', '/api/stations', { codeId:
 autocomplete('delayTrainInput', 'delayTrainList', '/api/trains', { codeId: 'delayTrainNo', label: trainLabel });
 autocomplete('liveTrainInput', 'liveTrainList', '/api/trains', { label: trainLabel, onPick: () => checkLiveStatus() });
 
-// Links from the map look like /?from=CNB or /?to=CNB
+// Links from the map look like /?from=CNB, /?to=CNB or /?train=12301
 for (const [side, code] of new URLSearchParams(location.search)) {
+  if (side === 'train') {
+    switchTab('live');
+    $('liveTrainInput').value = code;
+    checkLiveStatus();
+  }
   if (side !== 'from' && side !== 'to') continue;
   switchTab('trains');
   getJSON(`/api/stations?q=${encodeURIComponent(code)}`).then(([station]) => {

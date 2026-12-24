@@ -9,9 +9,11 @@ from dotenv import load_dotenv
 
 from alternatives import alternatives
 from delays import STOPS, delay_status, forecast, live_delay
+from railmap import TIMETABLE, route_line, trains_at
 from search import STATIONS, TRAINS, search
 
 STATION_NAMES = {s["code"]: s["name"] for s in STATIONS}
+TRAINS_BY_CODE = {t["code"]: t for t in TRAINS}
 
 load_dotenv()
 
@@ -82,9 +84,35 @@ def rail_map():
     return render_template("map.html")
 
 
-@app.route("/api/map/stations")
-def map_stations():
-    return send_from_directory("data", "map_stations.json", max_age=86400)
+@app.route("/api/map/<any(stations, network, borders):name>")
+def map_data(name):
+    return send_from_directory("data", f"map_{name}.json", max_age=86400)
+
+
+@app.route("/api/search")
+def search_all():
+    """Trains and stations together. Trains come first when the query starts with a number."""
+    query = request.args.get("q", "").strip()
+    found = [search(TRAINS, query, 5), search(STATIONS, query, 5)]
+    return jsonify(sum(found if query[:1].isdigit() else found[::-1], []))
+
+
+@app.route("/api/trains/<number>/route")
+def train_route(number):
+    if number not in TIMETABLE:
+        return jsonify({"error": "This train is not in our timetable."}), 404
+    stops = [{"code": c, "name": STATION_NAMES.get(c, c), "arrive": arrive, "depart": depart, "km": km}
+             for c, arrive, depart, km in TIMETABLE[number]]
+    return jsonify({"number": number, "name": TRAINS_BY_CODE.get(number, {}).get("name", ""), "stops": stops,
+                    "line": route_line([s["code"] for s in stops])})
+
+
+@app.route("/api/stations/<code>/trains")
+def station_trains(code):
+    return jsonify([
+        {"code": n, "name": TRAINS_BY_CODE.get(n, {}).get("name", ""), "route": TRAINS_BY_CODE.get(n, {}).get("route", ""), "time": time}
+        for n, time in trains_at(code)
+    ])
 
 
 @app.route("/api/stations")

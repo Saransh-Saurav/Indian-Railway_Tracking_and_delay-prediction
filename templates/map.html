@@ -15,7 +15,7 @@
 
   <header class="panel search-bar">
     <a href="/" title="Back to the tracker"><img src="{{ url_for('static', filename='images/train-icon.png') }}" alt="" />Rail Map</a>
-    <input type="text" id="mapSearch" placeholder="Search for a station…" aria-label="Search for a station" autocomplete="off" />
+    <input type="text" id="mapSearch" placeholder="Search train or station…" aria-label="Search for a train or station" autocomplete="off" />
     <div class="autocomplete-list" id="mapSearchList" style="display:none;"></div>
   </header>
 
@@ -25,20 +25,20 @@
     </button>
   </div>
 
-  <aside class="panel station-card" id="stationCard" aria-live="polite" hidden>
+  <aside class="panel card" id="card" aria-live="polite" hidden>
     <button class="close" id="closeCard" aria-label="Close">×</button>
-    <h1 id="stationName"></h1>
-    <p id="stationInfo"></p>
-    <div class="links">
-      <a id="fromLink">Trains from here</a>
-      <a id="toLink">Trains to here</a>
-    </div>
+    <h1 id="cardTitle"></h1>
+    <p id="cardInfo"></p>
+    <div class="links" id="cardLinks"></div>
+    <div class="list" id="cardList"></div>
   </aside>
 
   <div class="panel legend">
     <span><i style="width:12px;height:12px"></i>Major station</span>
     <span><i></i>Station</span>
     <span><i class="line"></i>Railway line</span>
+    <span><i class="line route"></i>Selected train</span>
+    <span><i class="line border"></i>State border</span>
   </div>
 
   <script src="{{ url_for('static', filename='js/autocomplete.js') }}"></script>

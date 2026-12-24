@@ -259,21 +259,36 @@ Files: static/js/recent.js
 9. RAIL MAP
 
 The rail map opens from the link under the page title. It fills the whole screen
-and shows India's railway stations over a satellite picture.
+and shows India's stations, railway lines and state borders over a satellite
+picture. The Satellite button switches to a plain dark map, which is easier to
+read in a city.
+
+Finding a train. Type a number or name and choose a train. Its route is drawn in
+red, the map moves to show all of it, and a card lists every stop with its time,
+day and distance from the start. Clicking a stop shows that station.
+
+Finding a station. Type a code, name or old name, or click a station on the map.
+The card shows how many trains stop there and lists them by time of day. Clicking
+a train draws its route. "Trains from here" and "Trains to here" open the train
+search with that station already filled in.
 
 The map holds 8,873 stations. Showing all of them at once would hide the country
-under dots, so the map starts with the busiest stations and reveals smaller ones
-as you zoom in. Busier stations have larger dots. Station names and railway
-lines appear once you are close enough to read them.
+under dots, so it starts with the busiest and reveals smaller ones as you zoom
+in. Busier stations have larger dots.
 
-   - Search for a station by code, name or old name, and the map flies to it.
-   - Click a station to see its name, code and number of trains.
-   - "Trains from here" and "Trains to here" open the train search with that
-     station already filled in.
-   - The Satellite button switches to a plain dark map, which is easier to read
-     in a city.
-   - The controls at the lower right zoom, turn the map, and find your own
-     location if your browser allows it.
+How routes are drawn: a fast train may run for hundreds of kilometres between
+stops, and a straight line between them would be misleading. Slow trains stop at
+almost every station, so the application uses them to learn which stations lie
+next to each other. A fast train's route is then drawn through every station it
+passes. For a typical train, the drawn line is 97% as long as the real journey.
+Curves between two neighbouring stations are shown as straight lines.
+
+India's borders: the national outline includes all of Jammu and Kashmir, Ladakh
+and Arunachal Pradesh, as on the official map of India. It covers the 28 states
+and 8 union territories. The boundaries come from the DataMeet India community,
+and their outline matches a Survey of India state map by 99.6% of its area. They
+are simplified for display, so they must not be used for legal purposes. Borders
+of other countries are not drawn.
 
 How station positions were checked: positions come from Wikidata, where anyone
 can edit them, so mistakes are possible. Each one was compared with the
@@ -283,11 +298,8 @@ others with no known position, are placed on the line between their neighbours
 and marked "Approximate position". This applies to 411 stations. Another 90
 could not be placed and are not on the map.
 
-Country borders are not drawn, because different countries draw some of them
-differently.
-
-Files: build_map.py, templates/map.html, static/js/map.js, static/css/map.css,
-data/map_stations.json
+Files: build_map.py, build_borders.py, railmap.py, templates/map.html,
+static/js/map.js, static/css/map.css, and the map files in data/
 
 
 10. WHAT HAPPENS WHEN SOMETHING GOES WRONG
@@ -342,12 +354,13 @@ Remembered answers are kept in the server's memory and are lost when it restarts
    Kaggle "Indian Railways - Delay Dataset" (MIT licence)
                             station names, train names, timetable, past delays
    Wikidata (public domain) station positions
+   DataMeet India community national and state borders (CC BY 4.0)
    OpenFreeMap              map background, from OpenStreetMap data
    EOxCloudless 2016        satellite picture (CC BY 4.0)
 
 The Kaggle data is processed in advance into compact files in the data
 folder. The original download is about 1 GB, while the finished files total
-less than 9 MB. The build_data.py program repeats this step when newer data is
+about 13 MB. The build_data.py program repeats this step when newer data is
 needed, and train_delay_model.py then retrains the model.
 
 
@@ -369,7 +382,9 @@ outside services when needed.
    alternatives.py         nearby stations
    delays.py               forecasts and delay labels
    build_data.py           prepares the stored data
-   build_map.py            prepares the station positions
+   railmap.py              train routes for the map
+   build_map.py            prepares station positions, routes and lines
+   build_borders.py        prepares the national and state borders
    train_delay_model.py    tests and trains the model
 
 The model's inputs are prepared by a single function, used both in training and
@@ -379,7 +394,7 @@ had drifted apart, which made its forecasts unreliable.
 
 15. TESTING
 
-The project has 35 automated checks. They confirm, among other things, that:
+The project has 39 automated checks. They confirm, among other things, that:
 
    - common searches and old station names find the right place
    - every station code in the city groups is real
@@ -388,6 +403,8 @@ The project has 35 automated checks. They confirm, among other things, that:
    - invalid input never reaches an outside service
    - forecasts are sensible and change with the date
    - known stations appear in the right place on the map
+   - the national outline and all 36 states and territories are present
+   - a route is the same line in both directions
 
 The checks use a stand-in for the outside services, so they are free to run and
 work without an internet connection.
@@ -400,7 +417,8 @@ work without an internet connection.
    - Station and train names use the railway's own short forms, such as
      "KOLKATA RAJDHNI".
    - The delay records end in February 2026, and the stored timetable comes from
-     the same dataset. Newer trains may be missing from suggestions, nearby stations and forecasts.
+     the same dataset. Newer trains may be missing from suggestions, nearby
+     stations and forecasts.
    - Live information depends on outside services and can be late or unavailable.
      Check official sources before travelling.
 

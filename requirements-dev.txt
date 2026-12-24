@@ -1,5 +1,7 @@
-# Only for build_data.py and the tests
+# Only for the build scripts and the tests
 -r requirements.txt
 pandas
 pyarrow
 pytest
+pyshp
+shapely
