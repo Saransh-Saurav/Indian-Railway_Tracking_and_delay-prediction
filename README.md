@@ -149,8 +149,11 @@ The `vercel.json` file handles all routing configuration automatically.
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/` | GET | Main web interface |
+| `/api/stations?q=kanpur` | GET | Search all stations |
+| `/api/trains?q=rajdhani` | GET | Search all trains |
+| `/api/alternatives?from=NDLS&to=LTT` | GET | Other station pairs in the same cities |
 | `/check?pnr=XXXXXXXXXX` | GET | Check PNR status |
-| `/trains_between?from=NDLS&to=HWH` | GET | Search trains between stations |
+| `/trains_between?from=NDLS&to=HWH&date=YYYY-MM-DD` | GET | Search trains between stations |
 | `/live_status?train=12301` | GET | Get live running status |
 | `/predict_delay?train=12301&station=CNB&date=2025-01-15` | GET | Predict delay (ML) |
 | `/model_status` | GET | Check if ML model is loaded |

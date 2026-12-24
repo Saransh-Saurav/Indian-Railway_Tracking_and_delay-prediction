@@ -3,9 +3,17 @@ import json
 import joblib
 import numpy as np
 import requests
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
+from threading import Lock
+
+from cachetools import TTLCache, cached
 from flask import Flask, render_template, request, jsonify
 from dotenv import load_dotenv
+
+from alternatives import alternatives
+from search import STATIONS, TRAINS, search
+
+STATION_NAMES = {s["code"]: s["name"] for s in STATIONS}
 
 load_dotenv()
 
@@ -44,6 +52,11 @@ _load_model()
 # -----------------------------------------------------------------------------
 
 
+def today_ist():
+    """Today in India. Hosting servers usually run on UTC, which is 5.5 hours behind."""
+    return datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+
+
 def rail_get(endpoint):
     response = requests.get(
         f"{RAIL_BASE}{endpoint}",
@@ -54,9 +67,52 @@ def rail_get(endpoint):
     return response.json()
 
 
+# Repeated requests are answered from memory, which saves the monthly API quota
+@cached(TTLCache(maxsize=500, ttl=6 * 3600), lock=Lock())
+def trains_on(start, end, day):
+    return rail_get(f"/trains/between/{start}/{end}?date={day}")
+
+
+@cached(TTLCache(maxsize=500, ttl=60), lock=Lock())
+def live_train(train_no):
+    return rail_get(f"/trains/{train_no}/live")
+
+
+@app.errorhandler(requests.RequestException)
+def api_failed(error):
+    status = error.response.status_code if error.response is not None else None
+    message = {
+        401: "The API key was rejected. Check your .env file.",
+        404: "No data found. Please check the number or station.",
+        422: "This train is not running right now.",
+        429: "The API request limit is used up. Please try again later.",
+    }.get(status, "The railway data service is not responding. Please try again.")
+    return jsonify({"error": message}), 502
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
+
+
+@app.route("/api/stations")
+def stations():
+    return jsonify(search(STATIONS, request.args.get("q", "")))
+
+
+@app.route("/api/trains")
+def trains():
+    return jsonify(search(TRAINS, request.args.get("q", "")))
+
+
+@app.route("/api/alternatives")
+def alternative_routes():
+    start, end = request.args.get("from", "").upper(), request.args.get("to", "").upper()
+    schedule = _meta["sched_lookup"] if _meta else {}
+    return jsonify([
+        {"from": {"code": a, "name": STATION_NAMES.get(a, a)}, "to": {"code": b, "name": STATION_NAMES.get(b, b)}, "trains": n}
+        for a, b, n in alternatives(schedule, start, end)
+    ])
 
 
 @app.route("/check")
@@ -66,49 +122,40 @@ def check_pnr():
         return jsonify({"error": "Invalid PNR number."}), 400
     if not RAPIDAPI_KEY:
         return jsonify({"error": "RAPIDAPI_KEY not configured."}), 500
-    try:
-        headers = {
-            "x-rapidapi-key": RAPIDAPI_KEY,
-            "x-rapidapi-host": PNR_HOST,
-            "Content-Type": "application/json",
-        }
-        response = requests.get(
-            f"https://{PNR_HOST}/getPNRStatus/{pnr}",
-            headers=headers,
-            timeout=10
-        )
-        response.raise_for_status()
-        return jsonify(response.json())
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    response = requests.get(
+        f"https://{PNR_HOST}/getPNRStatus/{pnr}",
+        headers={"x-rapidapi-key": RAPIDAPI_KEY, "x-rapidapi-host": PNR_HOST},
+        timeout=10,
+    )
+    response.raise_for_status()
+    return jsonify(response.json())
 
 
 @app.route("/trains_between")
 def trains_between():
-    from_code = request.args.get("from", "").strip()
-    to_code   = request.args.get("to",   "").strip()
-    if not from_code or not to_code:
-        return jsonify({"error": "from and to are required."}), 400
+    start = request.args.get("from", "").strip().upper()
+    end = request.args.get("to", "").strip().upper()
+    if not (start.isalnum() and end.isalnum()):
+        return jsonify({"error": "Please choose both stations."}), 400
+    try:
+        day = date.fromisoformat(request.args.get("date") or today_ist().isoformat())
+    except ValueError:
+        return jsonify({"error": "The date is not valid."}), 400
+    if day < today_ist():
+        return jsonify({"error": "Please choose today or a later date."}), 400
     if not RAILAPI_KEY:
         return jsonify({"error": "RAILAPI_KEY not configured."}), 500
-    try:
-        today = date.today().isoformat()
-        return jsonify(rail_get(f"/trains/between/{from_code}/{to_code}?date={today}"))
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    return jsonify(trains_on(start, end, day.isoformat()))
 
 
 @app.route("/live_status")
 def live_status():
     train_no = request.args.get("train", "").strip()
-    if not train_no:
-        return jsonify({"error": "train number is required."}), 400
+    if not train_no.isalnum():
+        return jsonify({"error": "Please enter a train number."}), 400
     if not RAILAPI_KEY:
         return jsonify({"error": "RAILAPI_KEY not configured."}), 500
-    try:
-        return jsonify(rail_get(f"/trains/{train_no}/live"))
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    return jsonify(live_train(train_no))
 
 
 @app.route("/model_status")
@@ -133,7 +180,7 @@ def _live_delay_for_station(train_no, station_code):
     if not RAILAPI_KEY:
         return None
 
-    live_payload = rail_get(f"/trains/{train_no}/live")
+    live_payload = live_train(train_no)
     data = live_payload.get("data", live_payload)
     route = data.get("route", [])
     station = next(
@@ -168,7 +215,7 @@ def predict_delay():
 
     train_no     = request.args.get("train", "").strip()
     station_code = request.args.get("station", "").strip().upper()
-    journey_date = request.args.get("date", date.today().isoformat()).strip()
+    journey_date = request.args.get("date", today_ist().isoformat()).strip()
 
     if not train_no or not station_code:
         return jsonify({"error": "train and station are required."}), 400
@@ -183,7 +230,7 @@ def predict_delay():
         # Parse date features
         dt          = datetime.strptime(journey_date, "%Y-%m-%d")
         requested_day = dt.date()
-        today = date.today()
+        today = today_ist()
         day_of_week = dt.weekday()    # 0=Mon
         month       = dt.month
 
