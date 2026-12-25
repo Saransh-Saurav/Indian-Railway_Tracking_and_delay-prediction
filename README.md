@@ -231,7 +231,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-150 checks, with stand-ins for the outside services, so they are free and work offline. The account tests also run on PostgreSQL when `TEST_POSTGRES_URL` holds the address of a test server, and are skipped otherwise.
+153 checks, with stand-ins for the outside services, so they are free and work offline. The account tests also run on PostgreSQL when `TEST_POSTGRES_URL` holds the address of a test server, and are skipped otherwise.
 
 ---
 

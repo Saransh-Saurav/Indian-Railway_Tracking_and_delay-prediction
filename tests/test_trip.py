@@ -185,3 +185,30 @@ def test_the_page_receives_every_step(team, monkeypatch):
     monkeypatch.setattr(web, "today_ist", lambda: NOW.date())
     lines = web.app.test_client().get("/api/trip?from=NDLS&to=PNBE&date=2026-12-27&need=x").text.splitlines()
     assert json.loads(lines[-1])["agent"] == "plan"
+
+
+def test_a_low_price_puts_costly_trains_last(team):
+    fast = [found(number, "06:00", 200) for number in ("12310", "12309", "22436", "12304")]
+    for train in fast:
+        train["train"]["type"], train["distance"] = "Vande Bharat Express", 440
+    team["trains"] = fast + team["trains"]
+    team["wish"].update(arrive_by="", priority="nothing special", max_fare=500)
+    plan()
+    assert {option[:5] for option in team["options"][0]} == set(SHORT)
+    team["wish"]["max_fare"] = 3000  # enough for any train, so the fast ones may come first
+    plan()
+    assert not {option[:5] for option in team["options"][1]} & {"12394", "13292"}
+
+
+def test_a_full_train_names_the_next_day_with_seats(team, monkeypatch):
+    monkeypatch.setattr(trip, "seats", lambda *a: [{"date": f"2026-12-{day}", "type": kind, "status": status} for day, kind, status in (
+        (27, "WAITLIST", "GNWL9/WL9"), (28, "WAITLIST", "GNWL2/WL2"), (29, "AVAILABLE", "AVAILABLE-0012"))])
+    assert "waitlist 9, but seats are free on Tue 29 Dec" in plan()[-1]["choice"]["cost"]
+
+
+def test_a_train_the_seat_service_rejects_is_replaced_once(team, monkeypatch):
+    team["trains"] += [found("12562", "18:00"), found("12560", "18:10")]
+    monkeypatch.setattr(trip, "fares", lambda train, *_: refuse(400) if train != "12560" else [{"class": "SL", "totalFare": 300}])
+    steps = plan()
+    assert [s["agent"] for s in steps].count("comfort") == 2
+    assert team["options"][0] == ["12560 on 27 Dec"]

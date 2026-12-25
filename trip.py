@@ -21,10 +21,12 @@ from search import STATIONS
 from sources import connections, fares, railway_notices, seats, trains_on
 
 STATION_NAMES = {s["code"]: s["name"] for s in STATIONS}
+REJECTED = "the seat service does not know this train on this route and day"
 EXIT_TIME = timedelta(minutes=60)  # from the train to a place in the city
 RISKS = ["safe", "no time limit", "unknown", "risky", "too late"]  # best first
 CLASSES = {"low price": "SL 2S 3E 3A CC 2A 1A EC", "comfort": "2A 1A EC 3A CC 3E SL 2S"}
 USUAL_CLASSES = "3A CC 3E SL 2S 2A EC 1A"
+COSTLY = ("Vande Bharat", "Rajdhani", "Shatabdi", "Duronto", "Tejas")  # about ₹2 or more for each km
 
 
 @dataclass
@@ -62,11 +64,12 @@ def is_night(moment):
 
 def make_leg(train, start, end, leave, minutes):
     return {"train": train["number"], "name": train["name"], "from": start["code"], "from_name": start["name"],
-            "to": end["code"], "to_name": end["name"], "leave": leave, "arrive": leave + timedelta(minutes=minutes)}
+            "to": end["code"], "to_name": end["name"], "leave": leave, "arrive": leave + timedelta(minutes=minutes),
+            "km": train.get("km", 0), "costly": train.get("type", "").startswith(COSTLY)}
 
 
 def direct(start, end, day):
-    return [Trip([make_leg(t["train"], t["from"], t["to"], datetime.combine(day, time.fromisoformat(t["from"]["departure"])), t["duration"])])
+    return [Trip([make_leg({**t["train"], "km": t.get("distance", 0)}, t["from"], t["to"], datetime.combine(day, time.fromisoformat(t["from"]["departure"])), t["duration"])])
             for t in trains_on(start, end, day.isoformat())["data"]["trains"]]
 
 
@@ -154,6 +157,11 @@ def judge_arrival(trip, need_by):
 
 # ---- Comfort agent ----
 
+def wants_cheap(wish, km):
+    """Would a costly kind of train be the wrong one to spend a check on?"""
+    return wish["priority"] == "low price" or wish["travel_class"] in ("SL", "2S") or 0 < wish["max_fare"] < 2 * km
+
+
 def judge_cost(trip, wish):
     """Fare and seats of the class that suits the passenger. Uses 2 requests for each train."""
     order = CLASSES.get(wish["priority"], USUAL_CLASSES).split()
@@ -168,7 +176,9 @@ def judge_cost(trip, wish):
             price = f"₹{prices[chosen]}" if chosen in prices else "fare not known"
             total += prices.get(chosen, 0)
             day = leg["leave"].date()
-            seat = next(s for s in seats(leg["train"], leg["from"], leg["to"], chosen, day) if s["date"] == day.isoformat())
+            days = seats(leg["train"], leg["from"], leg["to"], chosen, day)
+            seat = next(s for s in days if s["date"] == day.isoformat())
+            free = next((s["date"] for s in days if s["type"] == "AVAILABLE" and s["date"] > seat["date"]), None)
             status = seat["status"]
             if seat["type"] == "WAITLIST":
                 status = f"waitlist {status.rsplit('WL', 1)[-1].strip()}"
@@ -176,11 +186,13 @@ def judge_cost(trip, wish):
             elif seat["type"] not in ("AVAILABLE", "RAC"):
                 status = "no booking possible"
                 trip.broken.append(f"no {chosen} ticket can be booked on {leg['train']}")
+            if free and seat["type"] not in ("AVAILABLE", "RAC"):
+                status += f", but seats are free on {datetime.fromisoformat(free):%a %d %b}"
             parts.append(chosen + (f" on {leg['train']}" if len(trip.legs) > 1 else "") + f": {price}, {status}")
     except (requests.RequestException, KeyError, IndexError, StopIteration) as problem:
         status = getattr(getattr(problem, "response", None), "status_code", None)
         if status in (400, 404):
-            trip.broken.append("the seat service does not know this train on this route and day")
+            trip.broken.append(REJECTED)
         else:
             trip.warnings.append("seats and fares could not be checked" + (", as the free seat service is busy. Try again in a minute" if status == 429 else ""))
         return
@@ -271,16 +283,22 @@ def plan(start, end, day, words, skip, now):
         """The Risk agent judges every trip, and the Comfort agent the best few (the seat service allows 10 requests a minute)."""
         for trip in found:
             judge_arrival(trip, wish["need_by"])
-        found.sort(key=lambda t: (RISKS.index(t.risk), abs(t.leave - wish["near"]).total_seconds() if wish["near"]
+        # Only a few trains can be checked, so a cheap trip must not lose its place to a fast but costly train
+        costly = [t for t in found if any(leg["costly"] and wants_cheap(wish, leg["km"]) for leg in t.legs)]
+        found.sort(key=lambda t: (t.risk == "too late" or t in costly, RISKS.index(t.risk), abs(t.leave - wish["near"]).total_seconds() if wish["near"]
                                   else t.late if wish["priority"] == "arrive on time" else t.minutes))
-        best = found[:most]
-        if best:
-            late = sum(t.risk == "too late" for t in found)
-            yield {"agent": "risk", "text": "\n".join([f"{t.id}: {t.arrival}" for t in best] + [f"{late} of {len(found)} would arrive too late."] * bool(late))}
+        late = sum(t.risk == "too late" for t in found)
+        notes = [f"{late} of {len(found)} would arrive too late."] * bool(late) \
+            + [f"Cheaper kinds of train come first. {len(costly)} costly ones, such as Rajdhani, come last."] * bool(costly)
+        best, others = found[:most], found[most:]
+        while best:
+            yield {"agent": "risk", "text": "\n".join([f"{t.id}: {t.arrival}" for t in best] + notes)}
             with ThreadPoolExecutor() as pool:
                 list(pool.map(lambda trip: judge_cost(trip, wish), best))
             yield {"agent": "comfort", "text": "\n".join(f"{t.id}: {t.cost or 'could not be checked'}" for t in best)}
             board.extend(best)
+            # The next trains replace those the seat service does not know, but only once, because of its limit
+            best, others, notes = others[:sum(REJECTED in t.broken for t in best)], [], []
 
     def look(kind):
         left.remove(kind)
