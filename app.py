@@ -1,16 +1,19 @@
+import json
 import os
 import requests
 from datetime import date, datetime, timedelta, timezone
 from threading import Lock
 
 from cachetools import TLRUCache, TTLCache, cached
-from flask import Flask, jsonify, render_template, request, send_from_directory
+from flask import Flask, Response, jsonify, render_template, request, send_from_directory
 from dotenv import load_dotenv
 
 from alternatives import alternatives
 from delays import STOPS, delay_status, forecast, live_delay
+from detective import solve
 from railmap import TIMETABLE, route_line, trains_at, trains_now
 from search import STATIONS, TRAINS, search
+from sources import rail_get, vacant_berths
 
 STATION_NAMES = {s["code"]: s["name"] for s in STATIONS}
 TRAINS_BY_CODE = {t["code"]: t for t in TRAINS}
@@ -23,7 +26,7 @@ RAPIDAPI_KEY = os.getenv("RAPIDAPI_KEY", "")
 RAILAPI_KEY  = os.getenv("RAILAPI_KEY", "")
 
 PNR_HOST  = "irctc-indian-railway-pnr-status.p.rapidapi.com"
-RAIL_BASE = "https://api.railradar.in/v1"
+
 
 def now_ist():
     """The time in India. Hosting servers usually run on UTC, which is 5.5 hours behind."""
@@ -43,16 +46,6 @@ def parse_day():
     if day < today_ist():
         return None, (jsonify({"error": "Please choose today or a later date."}), 400)
     return day, None
-
-
-def rail_get(endpoint):
-    response = requests.get(
-        f"{RAIL_BASE}{endpoint}",
-        headers={"Authorization": f"Bearer {RAILAPI_KEY}"},
-        timeout=10
-    )
-    response.raise_for_status()
-    return response.json()
 
 
 # Repeated requests are answered from memory, which saves the monthly API quota
@@ -197,6 +190,46 @@ def live_status():
     if not RAILAPI_KEY:
         return jsonify({"error": "RAILAPI_KEY not configured."}), 500
     return jsonify(live_train(train_no, start_day))
+
+
+@app.route("/api/chart")
+def seat_chart():
+    train, station = request.args.get("train", ""), request.args.get("station", "").upper()
+    if not (train.isdigit() and station.isalnum()):
+        return jsonify({"error": "Please choose a train and a station."}), 400
+    day, error = parse_day()
+    return error or jsonify(vacant_berths(train, station, day.isoformat()))
+
+
+solved_cases = TTLCache(maxsize=200, ttl=600)
+
+
+@app.route("/api/detective")
+def detective():
+    """Sends each step of the investigation as one line of JSON, as soon as it is known."""
+    train, station = request.args.get("train", "").zfill(5), request.args.get("station", "").upper()
+    day, error = parse_day()
+    if error:
+        return error
+    if station not in [stop[0] for stop in TIMETABLE.get(train, [])]:
+        return jsonify({"error": f"Train {train} does not stop at {station} in our timetable."}), 404
+    if day > today_ist() + timedelta(days=1):
+        return jsonify({"error": "The detective needs live clues, so it works for today and tomorrow only."}), 400
+    if not os.getenv("GEMINI_API_KEY"):
+        return jsonify({"error": "GEMINI_API_KEY not configured."}), 500
+
+    def steps():
+        case, done = (train, station, day), []
+        try:
+            for step in solved_cases.get(case) or solve(*case, now_ist()):
+                done.append(step)
+                yield json.dumps(step) + "\n"
+            solved_cases[case] = done
+        except (requests.RequestException, KeyError, ValueError) as problem:
+            app.logger.warning("Detective stopped: %r", problem)
+            yield json.dumps({"error": "The AI service is busy or its free limit is used up. Please try again in a minute."}) + "\n"
+
+    return Response(steps(), mimetype="application/x-ndjson")
 
 
 @app.route("/predict_delay")

@@ -53,6 +53,13 @@
             </svg>
             Delay Predict
           </button>
+          <button class="tab-btn" onclick="switchTab('detective')">
+            <svg viewBox="0 0 24 24">
+              <circle cx="10" cy="10" r="7" />
+              <path d="M15 15l6 6" />
+            </svg>
+            AI Detective
+          </button>
         </div>
 
         <!-- PNR TAB -->
@@ -161,6 +168,33 @@
             <div id="delay-result"></div>
           </div>
         </div>
+
+        <!-- AI DETECTIVE TAB -->
+        <div id="tab-detective" class="tab-content">
+          <div class="card">
+            <p class="intro">Will your train really leave on time? A team of AI agents checks its coaches, the track, fog and official notices, then argues about the answer.</p>
+            <div class="form-group">
+              <label for="detectiveTrainInput">Train Number or Name</label>
+              <input type="text" id="detectiveTrainInput" placeholder="e.g. 12566 or Bihar Sampark" autocomplete="off" />
+              <div class="autocomplete-list" id="detectiveTrainList" style="display:none;"></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="detectiveStationInput">Boarding Station</label>
+                <input type="text" id="detectiveStationInput" placeholder="e.g. NDLS" autocomplete="off" />
+                <div class="autocomplete-list" id="detectiveStationList" style="display:none;"></div>
+                <input type="hidden" id="detectiveStationCode" />
+              </div>
+              <div class="form-group">
+                <label for="detectiveDate">Boarding Date</label>
+                <input type="date" id="detectiveDate" />
+              </div>
+            </div>
+            <button class="btn" id="detectiveBtn" onclick="startCase()">🕵️ Investigate</button>
+            <div id="detective-result"></div>
+            <p class="intro">Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>. AI answers can be wrong.</p>
+          </div>
+        </div>
       </div>
       <div class="hero-panel hero-panel-right">
         <img class="hero-train-image"
@@ -191,7 +225,9 @@
   <script src="{{ url_for('static', filename='js/common.js') }}"></script>
   <script src="{{ url_for('static', filename='js/pnr.js') }}"></script>
   <script src="{{ url_for('static', filename='js/trains.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/berths.js') }}"></script>
   <script src="{{ url_for('static', filename='js/live.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/detective.js') }}"></script>
   <script src="{{ url_for('static', filename='js/delay.js') }}"></script>
   <script src="{{ url_for('static', filename='js/recent.js') }}"></script>
   <script src="{{ url_for('static', filename='js/autocomplete.js') }}"></script>

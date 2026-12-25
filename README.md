@@ -21,9 +21,14 @@ A full-featured Indian Railway tracking web app with **PNR status checking**, **
 ### 📍 Live Running Status
 - Track any train's live running status
 - See planned and real times at every stop, for today or any run in the last 30 days
-- Coach order, food links (IRCTC eCatering) and a link to IRCTC's vacant berth charts
+- Coach order, food links (IRCTC eCatering) and vacant berths after charting
 - Search by train number or train name
 - See current position and delay information
+
+### 🕵️ AI Detective
+- A team of AI agents works out whether a train will really leave on time, and why
+- Finds the train that brings your train's coaches, even when the app still says "on time"
+- A Skeptic agent argues against the theory, and code stops the AI from inventing numbers
 
 ### 🗺️ Rail Map
 - 8,873 stations and the railway network on a satellite or dark map
@@ -69,6 +74,10 @@ Average error on 300,000 records from January and February 2026, using only earl
 ├── train_delay_model.py # Tests and trains the delay model
 ├── model/               # Trained model
 ├── build_data.py        # Builds the files in data/
+├── detective.py         # AI agent team that investigates delays
+├── rakes.py             # Which train brings another train's coaches
+├── build_rakes.py       # Finds those coach links in past delays
+├── sources.py           # Outside services
 ├── railmap.py           # Train routes and moving trains for the map
 ├── build_map.py         # Builds station positions, routes and lines
 ├── build_borders.py     # Builds the national and state borders
@@ -115,6 +124,8 @@ Average error on 300,000 records from January and February 2026, using only earl
    ```
    RAPIDAPI_KEY=your_rapidapi_key_here
    RAILAPI_KEY=your_railapi_key_here
+   IRCTC_DEV_KEY=your_irctc_dev_key_here
+   GEMINI_API_KEY=your_gemini_key_here
    ```
 
 5. **Run the app**
@@ -133,6 +144,7 @@ This downloads about 1 GB from the [Kaggle delay dataset](https://www.kaggle.com
 pip install -r requirements-dev.txt
 python build_data.py
 python build_map.py
+python build_rakes.py
 python build_borders.py
 python train_delay_model.py
 python -m pytest
@@ -147,6 +159,8 @@ python -m pytest
 3. Add environment variables in the Vercel dashboard:
    - `RAPIDAPI_KEY`
    - `RAILAPI_KEY`
+   - `IRCTC_DEV_KEY`
+   - `GEMINI_API_KEY`
 4. Click **Deploy**
 
 The `vercel.json` file handles all routing configuration automatically.
@@ -169,6 +183,8 @@ The `vercel.json` file handles all routing configuration automatically.
 | `/api/alternatives?from=NDLS&to=LTT` | GET | Other station pairs in the same cities |
 | `/check?pnr=XXXXXXXXXX` | GET | Check PNR status |
 | `/trains_between?from=NDLS&to=HWH&date=YYYY-MM-DD` | GET | Search trains between stations |
+| `/api/detective?train=12566&station=NDLS` | GET | AI investigation, one JSON line per step |
+| `/api/chart?train=12565&station=DBG` | GET | Vacant berths after charting |
 | `/live_status?train=12301` | GET | Get live running status |
 | `/predict_delay?train=12301&station=CNB&date=YYYY-MM-DD` | GET | Live delay today, or the ML forecast |
 | `/health` | GET | Health check |

@@ -161,9 +161,11 @@ Food. Stops ahead where the train waits at least 5 minutes have a link to the
 IRCTC eCatering page for that station. IRCTC takes the order and needs the PNR.
 Some stations have no restaurant, and the IRCTC page then says so.
 
-Vacant berths. After the chart is prepared, IRCTC shows the empty berths on its
-own website. The link opens that page. The application does not copy the berths,
-because no official service offering them to other applications was found.
+Vacant berths. Once the railway has prepared the chart, "Vacant berths after
+charting" lists the empty berths. Choose where you get on and off: a berth is
+shown only when it is empty for that whole trip. The list comes from irctc.dev,
+an independent service that is not run by IRCTC, so check it before relying on
+it. Only IRCTC or the ticket examiner can give out a berth.
 
 If the train does not run on the chosen day, the page says so.
 
@@ -333,7 +335,51 @@ Files: build_map.py, build_borders.py, railmap.py, templates/map.html,
 static/js/map.js, static/js/map-trains.js, static/css/map.css, and the map files in data/
 
 
-10. WHAT HAPPENS WHEN SOMETHING GOES WRONG
+10. AI DETECTIVE
+
+A railway app may say "on time" for a train whose coaches are still hundreds of
+kilometres away. The AI Detective looks for that kind of clue. Choose a train, a
+boarding station and today or tomorrow. The page then shows each step of the
+investigation as it happens.
+
+The team:
+
+   Chief            decides which investigators to send, forms a theory and gives
+                    the verdict (AI)
+   Skeptic          tries to disprove the theory (AI)
+   Coach agent      finds the train that brings this train's coaches, and how
+                    late it is
+   Track agent      checks whether other trains at the station are late
+   Weather agent    looks for fog on the route at the hours the train passes
+   Notice agent     looks for official cancellations and diversions
+   History agent    gives the usual delay and the machine-learning forecast
+
+Only the Chief and the Skeptic use an AI model (Google Gemini). The others are
+ordinary code, because fetching a fact needs no judgement. One case uses 4 AI
+requests.
+
+Limits on the AI. When the coach link is known, the Coach agent is always sent,
+even if the Chief forgets it. The AI cannot make up a delay: the number in the verdict must
+lie between the lowest and highest delay found by the investigators. If their
+numbers differ by more than 30 minutes, the confidence is never "high".
+
+How coach links are found. The railway does not publish which train's coaches are
+used by which other train. The application works it out from a year of past
+delays: if train B starts late exactly on the days when train A arrives late at
+the same station, B is waiting for A's coaches. This gave links for 650 trains.
+They were tested on days that were not used to find them. Knowing the incoming
+train's final delay, the links caught 73% of the starts that were 60 or more
+minutes late, and 79% of the warnings were right. Earlier in the day the incoming
+train's delay is itself an estimate, so warnings are then less accurate.
+
+The coach clue is most useful near the start of the route. Further along, a train
+may have recovered time or lost more.
+
+Files: detective.py (the team), rakes.py and build_rakes.py (coach links),
+sources.py (outside services), static/js/detective.js, data/rakes.json
+
+
+11. WHAT HAPPENS WHEN SOMETHING GOES WRONG
 
 Errors are explained in plain language in the place where the result would have
 been:
@@ -351,7 +397,7 @@ If live information is unavailable, the delay tab uses its forecast instead of
 showing an error.
 
 
-11. SAVING API REQUESTS
+12. SAVING API REQUESTS
 
 Live railway information comes from a service whose free plan allows 500 requests
 a month, so the application avoids asking for the same thing twice:
@@ -361,6 +407,8 @@ a month, so the application avoids asking for the same thing twice:
    - The answer to a train search is remembered for 6 hours.
    - A live status is remembered for 60 seconds, and a finished run for a day.
    - A nearby-station row makes a request only when it is opened.
+   - An AI investigation is remembered for 10 minutes, and the list of official
+     notices for 30 minutes.
    - Moving trains on the map are worked out from stored files. Only the "Live
      position" button makes a request.
 
@@ -368,8 +416,10 @@ Failed requests are not remembered, so a temporary fault does not linger.
 Remembered answers are kept in the server's memory and are lost when it restarts.
 
 
-12. PRIVACY AND SECURITY
+13. PRIVACY AND SECURITY
 
+   - The AI receives only the train, station, times and facts about trains. PNR
+     numbers and personal details are never sent to it.
    - The secret API keys stay on the server and are never sent to the browser.
      They are kept in a file named .env, which is excluded from version control.
    - The application has no user accounts and no database of visitors.
@@ -381,7 +431,7 @@ Remembered answers are kept in the server's memory and are lost when it restarts
      so it cannot run code in the visitor's browser.
 
 
-13. WHERE THE DATA COMES FROM
+14. WHERE THE DATA COMES FROM
 
    RailRadar API            train searches and live running status
    RapidAPI PNR service     PNR status
@@ -398,14 +448,17 @@ about 13 MB. The build_data.py program repeats this step when newer data is
 needed, and train_delay_model.py then retrains the model.
 
 
-14. HOW THE PARTS FIT TOGETHER
+15. HOW THE PARTS FIT TOGETHER
 
    Browser            the page, styles, and one script for each tab
       |
    Flask server       app.py checks each request and chooses the source
       |
       +-- stored files      suggestions, nearby stations, forecasts
-      +-- RailRadar         train search, live status
+      +-- RailRadar         train search, live status, official notices
+      +-- irctc.dev         vacant berths, station boards and live trains for the AI
+      +-- Open-Meteo        visibility on the route, for the AI
+      +-- Google Gemini     the Chief and Skeptic agents
       +-- PNR service       PNR status
 
 The browser talks only to the application's own server, which contacts the
@@ -426,9 +479,9 @@ in the running application. An earlier version prepared them in two places that
 had drifted apart, which made its forecasts unreliable.
 
 
-15. TESTING
+16. TESTING
 
-The project has 45 automated checks. They confirm, among other things, that:
+The project has 55 automated checks. They confirm, among other things, that:
 
    - common searches and old station names find the right place
    - every station code in the city groups is real
@@ -440,12 +493,13 @@ The project has 45 automated checks. They confirm, among other things, that:
    - the national outline and all 36 states and territories are present
    - a route is the same line in both directions
    - only trains running that day appear on the map
+   - the AI cannot report a delay that no investigator found
 
 The checks use a stand-in for the outside services, so they are free to run and
 work without an internet connection.
 
 
-16. KNOWN LIMITS
+17. KNOWN LIMITS
 
    - Only direct trains are shown. Journeys with a change are not planned.
    - Tickets cannot be booked, and seat availability is not shown.
@@ -458,7 +512,7 @@ work without an internet connection.
      Check official sources before travelling.
 
 
-17. WORDS USED IN THIS DOCUMENT
+18. WORDS USED IN THIS DOCUMENT
 
    API          A way for one program to ask another for information.
    IRCTC        The company that sells Indian railway tickets online.

@@ -14,9 +14,10 @@ function errBox(title, msg) {
 }
 
 // Every string is escaped while parsing, so replies are safe to place in HTML
+const parseSafe = text => JSON.parse(text, (key, value) => typeof value === 'string' ? escapeHTML(value) : value);
+
 async function getJSON(url) {
-  const text = await (await fetch(url)).text();
-  const data = JSON.parse(text, (key, value) => typeof value === 'string' ? escapeHTML(value) : value);
+  const data = parseSafe(await (await fetch(url)).text());
   if (data.error) throw new Error(data.error);
   return data;
 }
@@ -38,7 +39,7 @@ async function run(button, result, label, task) {
 }
 
 function switchTab(tab) {
-  const tabs = ['pnr', 'trains', 'live', 'delay'];
+  const tabs = ['pnr', 'trains', 'live', 'delay', 'detective'];
   document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', tabs[i] === tab));
   tabs.forEach(t => $('tab-' + t).classList.toggle('active', t === tab));
 }

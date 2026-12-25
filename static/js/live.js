@@ -97,7 +97,7 @@ async function checkLiveStatus(day = '') {
         ${dayCalendar(startDate, train.runDays)}
       </div>
       ${train.coachPosition ? trainPicture(train.number || trainNo, train.coachPosition) : ''}
-      ${running ? '<a class="chart-link" href="https://www.irctc.co.in/online-charts/" target="_blank" rel="noopener">Vacant berths after charting (IRCTC) ↗</a>' : ''}
+      ${running ? berthForm(train.number || trainNo, stops) : ''}
       <ol class="timeline">${rows}</ol>`;
   });
 }
