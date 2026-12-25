@@ -112,15 +112,18 @@ def check(alert, now):
 
 def check_all(now):
     with database() as db:
-        due = db.execute("SELECT alerts.*, email FROM alerts JOIN users ON users.id = user_id WHERE next_check <= ?", [now.isoformat()]).fetchall()
-        # Moved forward first, so a problem with one alert cannot repeat every minute
-        db.executemany("UPDATE alerts SET next_check = ? WHERE id = ?", [((now + timedelta(minutes=10)).isoformat(), a["id"]) for a in due])
+        # Moved forward first, so no alert is checked twice at once, and a problem with one cannot repeat every minute.
+        # Three at a time, because online a visit may last only 5 minutes
+        due = db.execute("UPDATE alerts SET next_check = ? WHERE id IN (SELECT id FROM alerts WHERE next_check <= ? ORDER BY next_check LIMIT 3) "
+                         "RETURNING *, (SELECT email FROM users WHERE users.id = user_id) AS email",
+                         [(now + timedelta(minutes=10)).isoformat(), now.isoformat()]).fetchall()
     for alert in due:
         try:
             check(alert, now)
         except (requests.RequestException, smtplib.SMTPException, OSError, KeyError, ValueError) as problem:
             logging.warning("Alert %s was not checked: %r", alert["id"], problem)
         time.sleep(20 if len(due) > 1 else 0)  # the live data service allows 10 requests a minute
+    return len(due)
 
 
 def start_watching():

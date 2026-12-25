@@ -3,6 +3,7 @@
 Authentication = who are you?          Google checks the password and tells us the answer.
 Authorization  = what may you do?      Every query below also asks for the user's own id.
 """
+import hmac
 import os
 from datetime import timedelta
 
@@ -10,7 +11,7 @@ from authlib.integrations.base_client import OAuthError
 from authlib.integrations.flask_client import OAuth
 from flask import Blueprint, jsonify, redirect, request, session, url_for
 
-from alerts import first_check, mail_ready, now_in_india
+from alerts import check_all, first_check, mail_ready, now_in_india
 from database import database
 from detective import Case
 from railmap import TIMETABLE
@@ -35,7 +36,10 @@ def add_accounts(app):
 
 
 def login_ready():
-    return all(os.getenv(name) for name in ("SECRET_KEY", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"))
+    needed = ["SECRET_KEY", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]
+    if os.getenv("VERCEL"):  # it cannot save files, so the users need the online database
+        needed.append("TURSO_DATABASE_URL")
+    return all(os.getenv(name) for name in needed)
 
 
 def current_user():
@@ -52,7 +56,8 @@ def login():
     """Step 1: send the visitor to Google, with a secret "state" to recognise them when they return."""
     if not login_ready():
         return redirect("/?login=not-ready")
-    return oauth.google.authorize_redirect(url_for("accounts.callback", _external=True))
+    local = request.host.startswith(("localhost", "127.0.0.1"))
+    return oauth.google.authorize_redirect(url_for("accounts.callback", _external=True, _scheme="http" if local else "https"))
 
 
 @accounts.route("/auth/callback")
@@ -129,7 +134,7 @@ def add_alert():
         return jsonify({"error": "Please choose a day in the next 120 days."}), 400
     check = max(now, first_check(Case(train, station, day)))
     with database() as db:
-        count = db.execute("SELECT COUNT(*) FROM alerts WHERE user_id = ?", [session["user_id"]]).fetchone()[0]
+        count = db.execute("SELECT COUNT(*) AS total FROM alerts WHERE user_id = ?", [session["user_id"]]).fetchone()["total"]
         if count >= MAX_ALERTS:
             return jsonify({"error": f"You can have {MAX_ALERTS} alerts. Please delete one first."}), 400
         db.execute("INSERT INTO alerts (user_id, train, station, day, next_check, destination, be_there_by) VALUES (?, ?, ?, ?, ?, ?, ?) "
@@ -143,3 +148,14 @@ def delete_alert(number):
     with database() as db:
         gone = db.execute("DELETE FROM alerts WHERE id = ? AND user_id = ?", [number, session["user_id"]]).rowcount
     return ("", 204) if gone else (jsonify({"error": "Alert not found."}), 404)
+
+
+# ---- The alarm clock ----
+
+@accounts.route("/api/check-alerts")
+def check_alerts():
+    """An online server sleeps between visits, so a timer service opens this address every few minutes."""
+    secret = os.getenv("CRON_SECRET")
+    if not secret or not hmac.compare_digest(request.headers.get("Authorization", "").encode(), f"Bearer {secret}".encode()):
+        return jsonify({"error": "Only the timer may open this."}), 401
+    return jsonify({"checked": check_all(now_in_india()) if mail_ready() else 0})

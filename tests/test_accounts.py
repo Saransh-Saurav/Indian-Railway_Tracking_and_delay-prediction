@@ -1,6 +1,8 @@
+import sqlite3
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -8,14 +10,44 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 import accounts
 import alerts
 import app as web
+import database
 
 NOW = datetime(2026, 12, 25, 6, 0)  # 12566 is planned to leave NDLS at 12:45
 
 
-@pytest.fixture(autouse=True)
-def private_copy(monkeypatch, tmp_path):
-    """An empty database, no real emails, and a fixed time."""
+def fake_turso():
+    """Answers web requests in the format of Turso, from a database in memory."""
+    link = sqlite3.connect(":memory:", isolation_level=None)
+
+    def cell(value):
+        return {"type": "null"} if value is None else {"type": "integer", "value": str(value)} if isinstance(value, int) else {"type": "text", "value": value}
+
+    def post(url, json, headers, timeout):
+        assert url == "https://test.turso.io/v2/pipeline" and headers == {"Authorization": "Bearer token"}
+        results = []
+        for step in json["requests"][:-1]:
+            values = [int(a["value"]) if a["type"] == "integer" else a.get("value") for a in step["stmt"].get("args", [])]
+            try:
+                done = link.execute(step["stmt"]["sql"], values)
+                rows = [[cell(v) for v in row] for row in done.fetchall()]
+                results.append({"type": "ok", "response": {"result": {
+                    "cols": [{"name": c[0]} for c in done.description or []], "rows": rows, "affected_row_count": max(done.rowcount, 0)}}})
+            except sqlite3.Error as problem:
+                results.append({"type": "error", "error": {"message": str(problem)}})
+        return SimpleNamespace(raise_for_status=lambda: None, json=lambda: {"results": results})
+    return post
+
+
+@pytest.fixture(autouse=True, params=["file", "online"])
+def private_copy(request, monkeypatch, tmp_path):
+    """An empty database of both kinds, no real emails, and a fixed time."""
     monkeypatch.setenv("DATABASE_FILE", str(tmp_path / "test.db"))
+    monkeypatch.delenv("TURSO_DATABASE_URL", raising=False)
+    if request.param == "online":
+        monkeypatch.setenv("TURSO_DATABASE_URL", "libsql://test.turso.io")
+        monkeypatch.setenv("TURSO_AUTH_TOKEN", "token")
+        monkeypatch.setattr(database, "requests", SimpleNamespace(post=fake_turso()))
+        database.turso.cache_clear()
     monkeypatch.setitem(web.app.config, "SECRET_KEY", "test")
     monkeypatch.setitem(web.app.config, "SESSION_COOKIE_SECURE", False)
     monkeypatch.setattr(accounts, "now_in_india", lambda: NOW)
@@ -89,7 +121,7 @@ def test_deleting_the_account_deletes_everything():
     assert asha.delete("/api/me").status_code == 204
     assert asha.get("/api/me").json["user"] is None
     with alerts.database() as db:
-        assert db.execute("SELECT COUNT(*) FROM alerts").fetchone()[0] == 0
+        assert db.execute("SELECT * FROM alerts").fetchall() == []
 
 
 def test_emails_are_sent_only_for_news(monkeypatch):
@@ -123,3 +155,23 @@ def test_delay_is_read_at_the_users_own_station(monkeypatch):
     day = NOW.date() + timedelta(days=1)
     assert alerts.delay_at_station(alerts.Case("12565", "CNB", day))[0] == 6
     assert alerts.delay_at_station(alerts.Case("12565", "NDLS", day))[0] == 44
+
+
+def test_only_the_timer_can_start_a_check(monkeypatch):
+    monkeypatch.setattr(accounts, "check_all", lambda now: 2)
+    monkeypatch.delenv("CRON_SECRET", raising=False)
+    assert visitor().get("/api/check-alerts", headers={"Authorization": "Bearer None"}).status_code == 401
+    monkeypatch.setenv("CRON_SECRET", "right")
+    assert visitor().get("/api/check-alerts", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert visitor().get("/api/check-alerts", headers={"Authorization": "Bearer right"}).json == {"checked": 2}
+
+
+def test_google_returns_to_a_safe_address(monkeypatch):
+    for name in ("SECRET_KEY", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"):
+        monkeypatch.setenv(name, "x")
+    monkeypatch.setattr(accounts.oauth.google, "authorize_redirect", lambda address: address)
+    assert visitor().get("/login", base_url="http://localhost:5000").text == "http://localhost:5000/auth/callback"
+    assert visitor().get("/login", base_url="http://site.vercel.app").text == "https://site.vercel.app/auth/callback"
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.delenv("TURSO_DATABASE_URL", raising=False)
+    assert visitor().get("/login").location == "/?login=not-ready"

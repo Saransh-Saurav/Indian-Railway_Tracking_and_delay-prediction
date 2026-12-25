@@ -514,9 +514,8 @@ nobody can see or delete the alerts of someone else by guessing a number.
 "Delete account" removes the account and all its alerts at once. An alert is also
 deleted by itself after the journey.
 
-Alerts need a server that runs all the time and keeps its files. The current free
-hosting (Vercel) does not, so there this feature would need a hosted database and
-an outside scheduler.
+On your own computer, the application looks for due alerts once a minute and keeps
+the users in the file app.db. Online it works differently: see "Putting it online".
 
 Files: accounts.py (sign-in), alerts.py (watching and emails), guardian.py (calling
 the teams), database.py, static/js/alerts.js, app.db
@@ -598,7 +597,8 @@ Remembered answers are kept in the server's memory and are lost when it restarts
    - The secret API keys stay on the server and are never sent to the browser.
      They are kept in a file named .env, which is excluded from version control.
    - Only people who sign in are stored: their name, email address, Google
-     account number and journeys. Emails are sent through Gmail.
+     account number and journeys. Online they are kept by Turso, a database service.
+     Emails are sent through Gmail.
    - PNR numbers are passed to an outside PNR service to get the answer. The
      application does not store them on its server.
    - Station codes, train numbers, PNR numbers and dates are checked before an
@@ -693,15 +693,25 @@ GEMINI_API_KEY. A changed key is used only after a new deployment. Every visitor
 shares the same monthly allowance of requests.
 
 Vercel starts the program when somebody visits and stops it afterwards, and it cannot
-save files. For this reason signing in and email alerts work only on a computer or
-server that keeps running. Remembered answers are also lost more often.
+save files. Signing in and email alerts therefore need two helpers:
 
-Files: vercel.json, requirements.txt, .python-version
+   Turso           an online database for the users and their alerts. It understands
+                   the same commands as the file app.db
+   cron-job.org    a timer that opens /api/check-alerts every 5 minutes. Each visit
+                   checks up to three alerts that are due. The timer sends a secret
+                   word, so nobody else can start a check
+
+They need these extra settings: SECRET_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+MAIL_ADDRESS, MAIL_PASSWORD, TURSO_DATABASE_URL, TURSO_AUTH_TOKEN and CRON_SECRET.
+The address of the website, followed by /auth/callback, must also be allowed in the
+Google Cloud console. Alerts made online and on your own computer are separate.
+
+Files: vercel.json, requirements.txt, .python-version, database.py, accounts.py
 
 
 20. TESTING
 
-The project has 124 automated checks. They confirm, among other things, that:
+The project has 145 automated checks. They confirm, among other things, that:
 
    - common searches and old station names find the right place
    - every station code in the city groups is real

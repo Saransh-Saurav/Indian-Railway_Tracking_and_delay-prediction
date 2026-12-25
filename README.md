@@ -210,7 +210,12 @@ python -m pytest
    - `GEMINI_API_KEY`
 4. Click **Deploy**
 
-> Sign-in and email alerts need a server that keeps running and keeps its files. Vercel does neither, so there they need a hosted database and an outside scheduler.
+For sign-in and email alerts, also:
+
+1. Create a free database on [Turso](https://turso.tech) and add `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`
+2. Add `SECRET_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `MAIL_ADDRESS`, `MAIL_PASSWORD` and a long random `CRON_SECRET`
+3. In the Google Cloud console, allow `https://your-site.vercel.app/auth/callback`
+4. On [cron-job.org](https://cron-job.org), open `https://your-site.vercel.app/api/check-alerts` every 5 minutes with the header `Authorization: Bearer <CRON_SECRET>`
 
 After that, every push to `main` updates the site by itself, and other branches get a separate preview. `vercel.json` sets the routing and `.python-version` the Python version.
 
@@ -239,6 +244,7 @@ After that, every push to `main` updates the site by itself, and other branches 
 | `/api/fares`, `/api/seats`, `/api/connections` | GET | Fares, seats and trips with a change |
 | `/login`, `/logout`, `/api/me` | GET, POST, GET | Sign in, sign out, who am I |
 | `/api/alerts` | GET, POST, DELETE | The signed-in user's alerts |
+| `/api/check-alerts` | GET | Checks the alerts that are due (for the timer only) |
 | `/live_status?train=12301` | GET | Get live running status |
 | `/predict_delay?train=12301&station=CNB&date=YYYY-MM-DD` | GET | Live delay today, or the ML forecast |
 | `/health` | GET | Health check |
