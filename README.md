@@ -104,13 +104,14 @@ Average error on 300,000 records from January and February 2026, using only earl
 ├── guardian.py          # Calls the right team when a watched train is in trouble
 ├── mcp_server.py        # The same tools for AI apps
 ├── rakes.py             # Which train brings another train's coaches
+├── build_hindi.py       # Finds the Hindi station names
 ├── build_rakes.py       # Finds those coach links in past delays
 ├── sources.py           # Outside services
 ├── railmap.py           # Train routes and moving trains for the map
 ├── build_map.py         # Builds station positions, routes and lines
 ├── build_borders.py     # Builds the national and state borders
 ├── data/                # Stations, trains, and stops with delay history
-├── static/              # CSS, images, and one JavaScript file per tab
+├── static/              # CSS, images, and one JavaScript file per tool
 ├── templates/index.html
 ├── DOCUMENTATION.txt    # Every feature explained
 └── tests/
@@ -190,6 +191,7 @@ pip install -r requirements-dev.txt
 python build_data.py
 python build_map.py
 python build_rakes.py
+python build_hindi.py
 python build_borders.py
 python train_delay_model.py
 python -m pytest

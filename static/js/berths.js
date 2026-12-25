@@ -19,13 +19,13 @@ async function showBerths(trainNo) {
   const from = $('berthFrom');
   const route = document.querySelector('.berth-form').dataset.route.split(',');
   const [start, end] = [route.indexOf(from.value), route.indexOf($('berthTo').value)];
-  await run($('berthBtn'), $('berthResult'), 'Reading the chart...', async () => {
+  await run($('berthBtn'), $('berthResult'), 'Reading the chart', async () => {
     if (start >= end) throw new Error('The second station must come after the first.');
     const chart = await getJSON(`/api/chart?train=${trainNo}&station=${from.value}&date=${from.selectedOptions[0].dataset.day}`);
     if (!chart.prepared) return `<p>${chart.message}</p>`;
     // A berth is useful only when it is empty for the whole trip
     const free = chart.berths.filter(b => route.includes(b.from) && route.indexOf(b.from) <= start && route.indexOf(b.to) >= end);
-    const coaches = Object.groupBy(free, b => `${b.coach} · ${b.class}`);
+    const coaches = Object.groupBy(free, b => `${b.coach} (${b.class})`);
     return `
       <p><b>${free.length} berths</b> are empty for the whole trip. Chart made ${chart.made_at.slice(0, 16)}.</p>
       ${Object.entries(coaches).map(([coach, berths]) => `

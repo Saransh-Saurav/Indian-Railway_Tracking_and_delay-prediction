@@ -16,11 +16,16 @@ from search import STATIONS, TRAINS
     ("/api/stations?q=mughal sarai", "DDU"),
     ("/api/stations?q=BCT", "MMCT"),
     ("/api/stations?q=bhuj", "BHUJ"),
+    ("/api/stations?q=दरभंगा", "DBG"),
     ("/api/trains?q=12301", "12301"),
     ("/api/trains?q=howrah rajdhani", "12301"),
 ])
 def test_best_match(url, code):
     assert app.test_client().get(url).json[0]["code"] == code
+
+
+def test_station_has_a_hindi_name():
+    assert app.test_client().get("/api/stations?q=NDLS").json[0]["hindi"] == "नई दिल्ली"
 
 
 def test_shortened_train_name_is_suggested():

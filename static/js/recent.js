@@ -1,10 +1,9 @@
 // Recent searches are kept in this browser only (localStorage), never sent to the server
 const RECENT_KEY = 'recentSearches';
 const ACTIONS = { pnr: checkPNR, trains: searchTrains, live: checkLiveStatus, station: showBoard, delay: predictDelay };
-const TAB_NAMES = { pnr: 'PNR status', trains: 'Train search', live: 'Live status', station: 'Station board', delay: 'Delay forecast' };
 
 const route = (from, fromName, to, toName) => ({
-  tab: 'trains', title: `${fromName} → ${toName}`,
+  tab: 'trains', title: `${fromName} to ${toName}`,
   fields: { fromInput: fromName, fromCode: from, toInput: toName, toCode: to },
 });
 const QUICK_ROUTES = [
@@ -32,21 +31,15 @@ function clearRecent() {
 
 function repeatSearch({ tab, fields }) {
   switchTab(tab);
-  for (const [id, value] of Object.entries(fields)) $(id).value = value;
+  for (const [id, value] of Object.entries(fields)) if ($(id)) $(id).value = value;
+  if (tab === 'trains') drawSign();
   ACTIONS[tab]();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function searchButton(item) {
   const button = document.createElement('button');
-  const title = document.createElement('span');
-  const detail = document.createElement('span');
-  button.className = 'dashboard-item';
-  title.className = 'dashboard-item-title';
-  detail.className = 'dashboard-item-route';
-  title.textContent = item.title;
-  detail.textContent = TAB_NAMES[item.tab];
-  button.append(title, detail);
+  button.textContent = item.title.replace('→', 'to'); // searches saved by the old page had an arrow
+  button.title = TOOLS[item.tab];
   button.onclick = () => repeatSearch(item);
   return button;
 }
@@ -58,5 +51,19 @@ function showRecent() {
   $('recentClear').hidden = !items.length;
 }
 
+// The last live status you looked at, kept in this browser. Showing it again costs no request
+function showLastTrain() {
+  let last;
+  try { last = JSON.parse(localStorage.getItem('lastTrain')); } catch { /* storage is off */ }
+  if (!last) return;
+  $('lastTrain').hidden = false;
+  $('lastTrain').innerHTML = `
+    <button class="btn" onclick="showTrainInfo('${last.train}')">See where it is now</button>
+    <h2>${last.name} was near ${last.near}, ${last.delay > 0 ? `${last.delay} minutes late` : 'on time'}</h2>
+    <div class="track" style="--part: ${last.part}"><i></i>${TRAIN}</div>
+    <p><b>${last.from}</b><span>You looked ${dayOf(last.time, { weekday: 'short', day: 'numeric', month: 'short' })}, ${formatTime(last.time)}</span><b>${last.to}</b></p>`;
+}
+
 $('quickRoutes').replaceChildren(...QUICK_ROUTES.map(searchButton));
 showRecent();
+showLastTrain();

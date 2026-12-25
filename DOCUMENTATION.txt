@@ -33,18 +33,22 @@ Contents
 
 A train journey in India raises the same few questions. Which trains go there?
 Is my ticket confirmed? Where is the train now? How late will it be? The answers
-usually sit on different websites. This application brings them together on one
-page with seven tabs, and adds a map of the railway network:
+usually sit on different websites. This application brings them together. Its
+pages follow the stages of a journey:
 
-   PNR Status      Is my booking confirmed?
-   Train Search    Which trains can I take, and from which station?
-   Live Status     Where is the train right now?
-   Station Board   Which trains are due at my station, and on which platform?
-   Cancelled       Is my train cancelled, diverted or rescheduled?
-   Delay Predict   How late is this train likely to be?
-   AI Detective    Will it really leave on time today, and if not, why?
+   Home            the search        Which trains can I take?
+   AI planner      AI planner        Which of them is best for me?
+                   Delay forecast    How late is this train likely to be?
+   Live            Live train        Where is the train right now?
+                   PNR status        Is my booking confirmed?
+                   Station board     Which trains are due, and on which platform?
+   Map             every train on the railway network
+   My journeys     Journey Guardian  Watch my train and email me
+                   Why is it late?   AI agents look for the real reason
+                   Cancelled trains  Is it cancelled, diverted or rescheduled?
 
-Below the tabs are the visitor's own recent searches and a few common routes.
+The home page has the search, a box for a train number or PNR, the visitor's own
+recent searches and a few common routes.
 An account is needed only for email alerts, and the page also works on a phone.
 
 This is an unofficial educational project. It is not connected with Indian
@@ -188,11 +192,11 @@ If the train does not run on the chosen day, the page says so.
 Files: static/js/live.js, the /live_status route in app.py
 
 
-STATION BOARD. The Station Board tab shows the trains due at one station in the
+STATION BOARD. The Station board page shows the trains due at one station in the
 next 2, 4 or 8 hours, with planned and expected times. A platform with a dotted
 border is not confirmed yet.
 
-CANCELLED TRAINS. The Cancelled tab lists the railway's official notices in five
+CANCELLED TRAINS. The Cancelled trains page lists the railway's official notices in five
 groups: cancelled, partly cancelled, diverted, rescheduled and several changes.
 They can be searched by train number or name, and are refreshed every 30 minutes.
 
@@ -284,8 +288,8 @@ Files: static/js/pnr.js, the /check route in app.py
 
 8. RECENT SEARCHES AND QUICK ROUTES
 
-The last five successful searches from any tab are listed below the main panel.
-Clicking one opens the right tab, fills in the form and runs the search again.
+The last five successful searches are listed on the home page, with the last live
+train you looked at. Clicking a search opens the right page, fills in the form and runs the search again.
 Travel dates are not saved, so a repeated search uses the date currently shown
 in the form.
 
@@ -604,7 +608,7 @@ Remembered answers are kept in the server's memory and are lost when it restarts
    RapidAPI PNR service     PNR status
    Kaggle "Indian Railways - Delay Dataset" (MIT licence)
                             station names, train names, timetable, past delays
-   Wikidata (public domain) station positions
+   Wikidata (public domain) station positions and Hindi names
    DataMeet India community national and state borders (CC BY 4.0)
    OpenFreeMap              map background, from OpenStreetMap data
    EOxCloudless 2016        satellite picture (CC BY 4.0)
@@ -617,7 +621,7 @@ needed, and train_delay_model.py then retrains the model.
 
 18. HOW THE PARTS FIT TOGETHER
 
-   Browser            the page, styles, and one script for each tab
+   Browser            the page, styles, and one script for each tool
       |
    Flask server       app.py checks each request and chooses the source
       |
@@ -638,9 +642,29 @@ outside services when needed.
    build_data.py           prepares the stored data
    railmap.py              train routes for the map
    build_map.py            prepares station positions, routes and lines
+   build_hindi.py          prepares the Hindi station names
    build_borders.py        prepares the national and state borders
    train_delay_model.py    tests and trains the model
    mcp_server.py           the same data and AI teams, for AI apps
+
+THE DESIGN. The search form is a yellow station signboard with Hindi and English
+names. Yellow is mostly used for signboards and for the train we recommend. Hindi
+names are known for 8,024 of the 8,963 stations, and the others show English only.
+
+Small movements explain what is happening:
+   - a train runs round a circle of track while an answer is loading
+   - a red, amber or green signal shows a problem, a delay or success
+   - the signboard slides from the home page to the top of the results
+   - each AI agent is a stop on a line that grows as the agents report
+   - the coaches roll in, and a stamp marks each passenger on a PNR ticket
+   - behind the search, a Vande Bharat crosses the Chenab Bridge every 10 seconds.
+     The picture has three layers (mountains and bridge, train, near hills), so the
+     train comes out from behind the hill. Only the train layer moves (CSS, no script)
+The other pages have a still, pale picture instead: the Chenab Bridge (AI planner and
+results), a Konkan viaduct (Live) and Pamban Bridge (My journeys).
+They are written in CSS (static/css/style.css). The loading train is the function
+loader() in static/js/common.js. If a visitor has asked their computer for less
+movement, everything stands still.
 
 The model's inputs are prepared by a single function, used both in training and
 in the running application. An earlier version prepared them in two places that
@@ -649,7 +673,7 @@ had drifted apart, which made its forecasts unreliable.
 
 19. TESTING
 
-The project has 122 automated checks. They confirm, among other things, that:
+The project has 124 automated checks. They confirm, among other things, that:
 
    - common searches and old station names find the right place
    - every station code in the city groups is real

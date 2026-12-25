@@ -1,3 +1,6 @@
+// The data has names in capitals. Short forms without vowels, such as KSR, stay as they are
+const neat = name => name.replace(/[A-Z]+/g, w => /[AEIOUY]/.test(w) || w === 'JN' ? w[0] + w.slice(1).toLowerCase() : w);
+
 // Shows suggestions from `url` under an input. `codeId` is the hidden field that stores the picked code.
 function autocomplete(inputId, listId, url, { codeId, label = i => i.name, onPick } = {}) {
   const input = document.getElementById(inputId);
@@ -29,7 +32,7 @@ function autocomplete(inputId, listId, url, { codeId, label = i => i.name, onPic
   async function suggest(query) {
     const res = await fetch(`${url}?q=${encodeURIComponent(query)}`);
     if (!res.ok || query !== input.value.trim()) return; // the user has typed more since
-    const items = await res.json();
+    const items = (await res.json()).map(i => ({ ...i, name: neat(i.name) }));
     list.replaceChildren(...items.map(row));
     list.style.display = items.length ? 'block' : 'none';
   }
@@ -44,9 +47,7 @@ function autocomplete(inputId, listId, url, { codeId, label = i => i.name, onPic
   document.addEventListener('click', e => { if (e.target !== input) hide(); });
 }
 
-async function stationLabel(code) {
-  try {
-    const [s] = await (await fetch(`/api/stations?q=${encodeURIComponent(code)}`)).json();
-    return s?.code === code.trim().toUpperCase() ? `${s.name} (${s.code})` : code;
-  } catch { return code; }
-}
+// { code, name, hindi } of one station. The names are empty when we do not know the code
+const known = {};
+const findStation = code => known[code] ??= getJSON(`/api/stations?q=${encodeURIComponent(code)}`).catch(() => [])
+  .then(([s]) => s?.code === code.trim().toUpperCase() ? { ...s, name: neat(s.name) } : { code, name: '', hindi: '' });

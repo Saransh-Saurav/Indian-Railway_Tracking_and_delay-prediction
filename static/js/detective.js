@@ -1,11 +1,11 @@
-// AI Detective tab: will this train really leave on time?
+// AI Detective: will this train really leave on time?
 function verdictCard(step) {
   const late = step.delay_minutes;
   return `
     <div class="verdict">
-      <small>VERDICT · ${step.confidence} confidence · ${step.cause}</small>
-      <strong>${late > 0 ? `About ${late} min late` : 'Expected on time'}</strong>
-      <div>Planned ${step.planned} → expected around <b>${step.expected}</b></div>
+            <strong>${late > 0 ? `About ${late} min late` : 'Expected on time'}</strong>
+      <div>Planned ${step.planned}, expected around <b>${step.expected}</b></div>
+      <small>${step.cause}, ${step.confidence} confidence</small>
       <p>${step.explanation}</p>
       <p><b>Advice:</b> ${step.advice}</p>
       <small>This is an estimate. The railway can use other coaches or make up time, so check the official status before you change your plans.</small>

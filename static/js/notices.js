@@ -13,7 +13,7 @@ const noticeTag = n => `<span class="notice ${n.kind}">${NOTICE_KINDS[n.kind] ||
 
 async function showNotices(kind = 'CANCELLED') {
   const result = $('notice-result');
-  if (!notices) result.innerHTML = '<div class="working"><div class="spinner"></div> Loading official notices…</div>';
+  if (!notices) result.innerHTML = loader('Loading the official notices');
   try {
     const all = await loadNotices();
     const query = $('noticeSearch').value.trim().toLowerCase();

@@ -5,7 +5,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Rail Map - Indian Railway Tracker</title>
-  <link rel="icon" href="{{ url_for('static', filename='images/train-icon.png') }}" />
+  <link rel="icon" href="{{ url_for('static', filename='images/logo.svg') }}" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&display=swap" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.1/dist/maplibre-gl.css" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/map.css') }}" />
 </head>
@@ -14,7 +15,7 @@
   <div id="map"></div>
 
   <header class="panel search-bar">
-    <a href="/" title="Back to the tracker"><img src="{{ url_for('static', filename='images/train-icon.png') }}" alt="" />Rail Map</a>
+    <a href="/" title="Back to the tracker"><img src="{{ url_for('static', filename='images/logo.svg') }}" alt="" />Rail Map</a>
     <input type="text" id="mapSearch" placeholder="Search train or station…" aria-label="Search for a train or station" autocomplete="off" />
     <div class="autocomplete-list" id="mapSearchList" style="display:none;"></div>
   </header>

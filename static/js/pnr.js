@@ -17,40 +17,20 @@ async function checkPNR() {
     const d = data.data || data;
     const passengers = d.passengerList || d.Passangers || d.Passengers || [];
     const passengerRows = passengers.map((p, i) => {
-      const cur = p.currentStatusDetails || p.currentStatus || p.CurrentStatus || 'Unknown';
+      const now = p.currentStatusDetails || p.currentStatus || p.CurrentStatus || 'Unknown';
       const booked = p.bookingStatusDetails || p.BookingStatus || '—';
-      return `<div class="passenger-row"><div><div class="p-name">Passenger ${p.passengerSerialNumber || (i + 1)}</div><div class="p-booking">Booked: ${booked}</div></div><span class="status-pill ${getPillClass(cur)}">${cur}</span></div>`;
+      return `<li><span>Passenger ${p.passengerSerialNumber || (i + 1)}<small>Booked as ${booked}</small></span><b class="stamp ${getPillClass(now)}">${now}</b></li>`;
     }).join('');
-    const trainName = d.trainName || d.TrainName || 'Unknown Train';
-    const trainNo = d.trainNumber || d.TrainNumber || '—';
-    const jClass = d.journeyClass || d.JourneyClass || '—';
-    const from = d.boardingPoint || d.sourceStation || d.From || '—';
-    const to = d.destinationStation || d.To || '—';
-    const [fromName, toName] = await Promise.all([from, to].map(stationLabel));
-    const date = d.dateOfJourney || d.JourneyDate || '—';
-    const chart = d.chartStatus || d.ChatPrepared || '';
-    const isWL = d.isWL === 'Y';
-    const fare = d.bookingFare ? `₹${d.bookingFare}` : '—';
+    const [from, to] = await Promise.all([d.boardingPoint || d.sourceStation || d.From, d.destinationStation || d.To]
+      .map(async code => code ? { ...await findStation(code), code } : { name: '—', hindi: '', code: '' }));
+    const place = s => `<div><span lang="hi">${s.hindi}</span><strong>${s.name || s.code}</strong></div>`;
     return `
-  <div class="result" style="margin-top:1rem;">
-    <div class="result-header">
-      <div class="train-icon"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M6 18v2M18 18v2M2 11h20M8 6V4M16 6V4"/></svg></div>
-      <div><div class="train-name">${trainName}</div><div class="train-meta">Train #${trainNo} · ${jClass} Class</div></div>
-      <div class="pnr-tag">${pnr}</div>
-    </div>
-    <div class="journey-box">
-      <div><div class="stn-name">${fromName}</div><div class="stn-code">Boarding</div></div>
-      <div class="jmid"><div class="track"><div class="dot"></div><div class="line"></div><div class="dot"></div></div><div class="cls-badge">${jClass}</div></div>
-      <div class="stn-end"><div class="stn-name">${toName}</div><div class="stn-code">Destination</div></div>
-    </div>
-    <div class="journey-date">📅 ${date} · Chart: ${chart || 'Not prepared'}</div>
-    <div class="stats">
-      <div class="stat"><div class="stat-label">WL Status</div><div class="stat-value" style="color:${isWL ? '#854d0e' : '#166534'}">${isWL ? 'Waitlisted' : 'Confirmed'}</div></div>
-      <div class="stat" style="text-align:center"><div class="stat-label">Passengers</div><div class="stat-value">${passengers.length}</div></div>
-      <div class="stat" style="text-align:right"><div class="stat-label">Fare</div><div class="stat-value">${fare}</div></div>
-    </div>
-    <div class="sec-title">Passenger Status</div>
-    ${passengerRows || '<div style="font-size:0.82rem;color:#94a3b8;">No passenger data.</div>'}
-  </div>`;
+  <section class="ticket">
+    <p><b>${d.trainNumber || d.TrainNumber || ''} ${neat(d.trainName || d.TrainName || 'Unknown train')}</b><span>PNR ${pnr}</span></p>
+    <div class="ticket-route">${place(from)}<i></i>${place(to)}</div>
+    <p><span>${d.dateOfJourney || d.JourneyDate || '—'}</span><span>Class ${d.journeyClass || d.JourneyClass || '—'}</span>
+      <span>${d.bookingFare ? `₹${d.bookingFare}` : ''}</span><span>${d.chartStatus || d.ChatPrepared || 'Chart not prepared'}</span></p>
+    <ul>${passengerRows || '<li>No passenger data.</li>'}</ul>
+  </section>`;
   });
 }

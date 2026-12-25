@@ -1,3 +1,20 @@
+{% macro pick(id, label, hint) %}
+<div class="form-group">
+  <label for="{{ id }}Input">{{ label }}</label>
+  <input type="text" id="{{ id }}Input" placeholder="{{ hint }}" autocomplete="off" />
+  <div class="autocomplete-list" id="{{ id }}List" style="display:none;"></div>
+  <input type="hidden" id="{{ id }}Code" />
+</div>
+{% endmacro %}
+{% macro name(id, label, hint) %}
+<div class="sign-name">
+  <label for="{{ id }}Input">{{ label }} <span lang="hi" id="{{ id }}Hindi"></span></label>
+  <input type="text" id="{{ id }}Input" placeholder="{{ hint }}" autocomplete="off" />
+  <div class="autocomplete-list" id="{{ id }}List" style="display:none;"></div>
+  <input type="hidden" id="{{ id }}Code" />
+</div>
+{% endmacro %}
+{% macro tool(to, title, text) %}<a href="#{{ to }}"><b>{{ title }}</b>{{ text }}</a>{% endmacro %}
 <!DOCTYPE html>
 <html lang="en">
 
@@ -5,296 +22,190 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Indian Railway Tracker</title>
-  <link rel="icon" href="{{ url_for('static', filename='images/train-icon.png') }}" />
+  <link rel="icon" href="{{ url_for('static', filename='images/logo.svg') }}" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&family=Anek+Devanagari:wdth,wght@75..125,400..800&display=swap" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
 </head>
 
-<body>
-  <div class="container">
-    <section class="hero">
-      <div class="hero-panel hero-panel-left">
-        <div class="header">
-          <div class="icon hero-icon">
-            <img src="{{ url_for('static', filename='images/train-icon.png') }}" class="hero-icon-img" alt="" />
-          </div>
-          <div>
-            <h1>Indian Railway Tracker</h1>
-            <p>Track PNR, search trains, view live status and predict delays.</p>
-            <a class="map-link" href="/map">Open the rail map →</a>
-          </div>
-        </div>
+<body data-tab="home">
+  <!-- One drawing of the train, used wherever a train appears -->
+  <svg hidden>
+    <symbol id="train" viewBox="0 0 92 32">
+      <path d="M4 3h58c14 0 24 10 27 19 1 5-1 7-5 7H4a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z" fill="#fff" stroke="#12204a" stroke-width="2.5" />
+      <path d="M60 8c10 1 16 6 19 11H64a4 4 0 0 1-4-4zM8 9h9v7H8zM22 9h9v7h-9zM36 9h9v7h-9z" fill="#12204a" />
+      <path d="M2 22h86" stroke="#1b3fa8" stroke-width="4" />
+    </symbol>
+  </svg>
 
-        <!-- TABS -->
-        <div class="tabs">
-          <button class="tab-btn active" onclick="switchTab('pnr')">
-            <svg viewBox="0 0 24 24">
-              <rect x="3" y="5" width="18" height="14" rx="2" />
-              <path d="M3 10h18M8 3v4M16 3v4" />
-            </svg>
-            PNR Status
-          </button>
-          <button class="tab-btn" onclick="switchTab('trains')">
-            <svg viewBox="0 0 24 24">
-              <rect x="2" y="6" width="20" height="12" rx="3" />
-              <path d="M6 18v2M18 18v2M2 11h20" />
-            </svg>
-            Train Search
-          </button>
-          <button class="tab-btn" onclick="switchTab('plan')">
-            <svg viewBox="0 0 24 24">
-              <path d="M12 21s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z" />
-              <circle cx="12" cy="9" r="2.5" />
-            </svg>
-            AI Planner
-          </button>
-          <button class="tab-btn" onclick="switchTab('live')">
-            <svg viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="10" />
-              <path d="M12 8v4l3 3" />
-            </svg>
-            Live Status
-          </button>
-          <button class="tab-btn" onclick="switchTab('station')">
-            <svg viewBox="0 0 24 24">
-              <rect x="3" y="4" width="18" height="12" rx="2" />
-              <path d="M7 8h10M7 12h6M12 16v5" />
-            </svg>
-            Station Board
-          </button>
-          <button class="tab-btn" onclick="switchTab('notices')">
-            <svg viewBox="0 0 24 24">
-              <path d="M12 3L2 20h20L12 3zM12 10v4M12 17h.01" />
-            </svg>
-            Cancelled
-          </button>
-          <button class="tab-btn" id="delay-tab-btn" onclick="switchTab('delay')">
-            <svg viewBox="0 0 24 24">
-              <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
-            </svg>
-            Delay Predict
-          </button>
-          <button class="tab-btn" onclick="switchTab('detective')">
-            <svg viewBox="0 0 24 24">
-              <circle cx="10" cy="10" r="7" />
-              <path d="M15 15l6 6" />
-            </svg>
-            AI Detective
-          </button>
-        </div>
+  <header class="bar">
+    <a class="brand" href="#home"><img src="{{ url_for('static', filename='images/logo.svg') }}" alt="" />Indian Railway Tracker</a>
+    <nav id="menu" aria-label="Main">
+      <a href="#plan">AI planner</a>
+      <a href="#live">Live</a>
+      <a href="/map">Map</a>
+      <a href="#journeys">My journeys</a>
+    </nav>
+  </header>
+  <nav class="tabs" id="tabs" aria-label="Tools"></nav>
 
-        <!-- PNR TAB -->
-        <div id="tab-pnr" class="tab-content active">
-          <div class="card">
-            <div class="form-group">
-              <label for="pnr">PNR Number</label>
-              <input type="text" id="pnr" maxlength="10" placeholder="Enter 10-digit PNR"
-                oninput="this.value=this.value.replace(/\D/g,'')" onkeydown="if(event.key==='Enter')checkPNR()" />
-            </div>
-            <button class="btn" id="checkBtn" onclick="checkPNR()">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.35-4.35" />
-              </svg>
-              Check PNR Status
-            </button>
-            <div id="pnr-result"></div>
-          </div>
-        </div>
-
-        <!-- TRAIN SEARCH TAB -->
-        <div id="tab-trains" class="tab-content">
-          <div class="card">
-            <div class="form-row">
-              <div class="form-group">
-                <label for="fromInput">From Station</label>
-                <input type="text" id="fromInput" placeholder="e.g. New Delhi"
-                  autocomplete="off" />
-                <div class="autocomplete-list" id="fromList" style="display:none;"></div>
-                <input type="hidden" id="fromCode" />
-              </div>
-              <div class="form-group">
-                <label for="toInput">To Station</label>
-                <input type="text" id="toInput" placeholder="e.g. Mumbai"
-                  autocomplete="off" />
-                <div class="autocomplete-list" id="toList" style="display:none;"></div>
-                <input type="hidden" id="toCode" />
-              </div>
-            </div>
-            <div class="form-group">
-              <label for="travelDate">Travel Date</label>
-              <input type="date" id="travelDate" />
-            </div>
-            <button class="btn" id="searchBtn" onclick="searchTrains()">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.35-4.35" />
-              </svg>
-              Search Trains
-            </button>
-            <div id="train-result"></div>
-          </div>
-        </div>
-
-        <!-- AI PLANNER TAB -->
-        <div id="tab-plan" class="tab-content">
-          <div class="card">
-            <p class="intro">Which train should you take? A team of AI agents checks times, delays, seats and fares, then argues about the best choice for you.</p>
-            <div class="form-row">
-              <div class="form-group">
-                <label for="planFromInput">From Station</label>
-                <input type="text" id="planFromInput" placeholder="e.g. New Delhi" autocomplete="off" />
-                <div class="autocomplete-list" id="planFromList" style="display:none;"></div>
-                <input type="hidden" id="planFromCode" />
-              </div>
-              <div class="form-group">
-                <label for="planToInput">To Station</label>
-                <input type="text" id="planToInput" placeholder="e.g. Patna" autocomplete="off" />
-                <div class="autocomplete-list" id="planToList" style="display:none;"></div>
-                <input type="hidden" id="planToCode" />
-              </div>
-            </div>
-            <div class="form-group">
-              <label for="planDate">Travel Date</label>
-              <input type="date" id="planDate" />
-            </div>
-            <div class="form-group">
-              <label for="planNeed">What matters to you? (any language)</label>
-              <textarea id="planNeed" rows="2" maxlength="300" placeholder="e.g. Exam on Monday at 10 am, travelling with my old mother, at most ₹2000 each"></textarea>
-            </div>
-            <button class="btn" id="planBtn" onclick="planTrip()">🧭 Plan my trip</button>
-            <div id="plan-result"></div>
-            <p class="intro">What you write is sent to Google's AI, so leave out names and PNR numbers. AI answers can be wrong.</p>
-          </div>
-        </div>
-
-        <!-- LIVE STATUS TAB -->
-        <div id="tab-live" class="tab-content">
-          <div class="card">
-            <div class="form-group">
-              <label for="liveTrainInput">Train Number or Name</label>
-              <input type="text" id="liveTrainInput" placeholder="e.g. 12566 or Bihar Sampark"
-                autocomplete="off" onkeydown="if(event.key==='Enter')checkLiveStatus()" />
-              <div class="autocomplete-list" id="liveTrainList" style="display:none;"></div>
-            </div>
-            <button class="btn" id="liveBtn" onclick="checkLiveStatus()">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M12 8v4l3 3" />
-              </svg>
-              Get Live Status
-            </button>
-            <div id="live-result"></div>
-          </div>
-        </div>
-
-        <!-- STATION BOARD TAB -->
-        <div id="tab-station" class="tab-content">
-          <div class="card">
-            <div class="form-row">
-              <div class="form-group">
-                <label for="boardStationInput">Station</label>
-                <input type="text" id="boardStationInput" placeholder="e.g. Kanpur Central" autocomplete="off" />
-                <div class="autocomplete-list" id="boardStationList" style="display:none;"></div>
-                <input type="hidden" id="boardStationCode" />
-              </div>
-              <div class="form-group">
-                <label for="boardHours">Trains in the next</label>
-                <select id="boardHours">
-                  <option value="2">2 hours</option>
-                  <option value="4">4 hours</option>
-                  <option value="8">8 hours</option>
-                </select>
-              </div>
-            </div>
-            <button class="btn" id="boardBtn" onclick="showBoard()">Show Board</button>
-            <div id="board-result"></div>
-          </div>
-        </div>
-
-        <!-- CANCELLED AND DIVERTED TAB -->
-        <div id="tab-notices" class="tab-content">
-          <div class="card">
-            <div class="form-group">
-              <label for="noticeSearch">Find a train in the official notices</label>
-              <input type="text" id="noticeSearch" placeholder="Train number or name" autocomplete="off" />
-            </div>
-            <div id="notice-result"></div>
-          </div>
-        </div>
-
-        <!-- DELAY PREDICTOR TAB -->
-        <div id="tab-delay" class="tab-content">
-          <div class="card">
-            <div class="form-group">
-              <label for="delayTrainInput">Train Number</label>
-              <input type="text" id="delayTrainInput" placeholder="e.g. 12301 or Howrah Rajdhani"
-                onkeydown="if(event.key==='Enter')predictDelay()"
-                autocomplete="off" />
-              <div class="autocomplete-list" id="delayTrainList" style="display:none;"></div>
-              <input type="hidden" id="delayTrainNo" />
-            </div>
-            <div class="form-row">
-              <div class="form-group">
-                <label for="delayStationInput">Station Code</label>
-                <input type="text" id="delayStationInput" placeholder="e.g. NDLS, HWH" autocomplete="off" />
-                <div class="autocomplete-list" id="delayStationList" style="display:none;"></div>
-                <input type="hidden" id="delayStationCode" />
-              </div>
-              <div class="form-group">
-                <label for="delayDate">Journey Date</label>
-                <input type="date" id="delayDate" />
-              </div>
-            </div>
-            <button class="btn" id="delayBtn" onclick="predictDelay()"
-              style="background:linear-gradient(135deg,#7c3aed,#2563eb);">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
-              </svg>
-              Predict Delay
-            </button>
-            <div id="delay-result"></div>
-          </div>
-        </div>
-
-        <!-- AI DETECTIVE TAB -->
-        <div id="tab-detective" class="tab-content">
-          <div class="card">
-            <p class="intro">Will your train really leave on time? A team of AI agents checks its coaches, the track, fog and official notices, then argues about the answer.</p>
-            <div class="form-group">
-              <label for="detectiveTrainInput">Train Number or Name</label>
-              <input type="text" id="detectiveTrainInput" placeholder="e.g. 12566 or Bihar Sampark" autocomplete="off" />
-              <div class="autocomplete-list" id="detectiveTrainList" style="display:none;"></div>
-            </div>
-            <div class="form-row">
-              <div class="form-group">
-                <label for="detectiveStationInput">Boarding Station</label>
-                <input type="text" id="detectiveStationInput" placeholder="e.g. NDLS" autocomplete="off" />
-                <div class="autocomplete-list" id="detectiveStationList" style="display:none;"></div>
-                <input type="hidden" id="detectiveStationCode" />
-              </div>
-              <div class="form-group">
-                <label for="detectiveDate">Boarding Date</label>
-                <input type="date" id="detectiveDate" />
-              </div>
-            </div>
-            <button class="btn" id="detectiveBtn" onclick="startCase()">🕵️ Investigate</button>
-            <div id="detective-result"></div>
-            <p class="intro">Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>. AI answers can be wrong.</p>
-          </div>
-        </div>
+  <!-- The signboard is the train search. It is on the home page, above the results, and in the AI planner -->
+  <section class="hero" id="hero">
+    <!-- Chenab Bridge in three layers, so the train comes out from behind the near hill -->
+    <div class="scene" aria-hidden="true">
+      <img src="{{ url_for('static', filename='images/chenab.webp') }}" alt="" />
+      <img class="vande" src="{{ url_for('static', filename='images/vande.svg') }}" alt="" />
+      <img src="{{ url_for('static', filename='images/chenab-front.webp') }}" alt="" />
+    </div>
+    <h1>Where are you going?</h1>
+    <p class="hero-text">Find a train, see how late it usually runs, and follow it live.</p>
+    <form class="sign" onsubmit="document.body.dataset.tab === 'plan' ? planTrip() : searchTrains(); return false">
+      <div class="sign-names">
+        {{ name('from', 'From', 'Your station') }}
+        <button type="button" class="swap" onclick="swapStations()" aria-label="Swap the two stations">
+          <svg viewBox="0 0 24 24"><path d="M8 4v16M8 20l-4-4M8 20l4-4M16 20V4M16 4l-4 4M16 4l4 4" /></svg>
+        </button>
+        {{ name('to', 'To', 'Where to?') }}
       </div>
-      <div class="hero-panel hero-panel-right">
-        <img class="hero-train-image"
-          src="{{ url_for('static', filename='images/train.png') }}"
-          alt="Vande Bharat train" />
+      <div class="sign-days">
+        <button type="button" onclick="pickDay(0)">Today</button>
+        <button type="button" onclick="pickDay(1)">Tomorrow</button>
+        <input type="date" id="travelDate" aria-label="Travel date" onchange="showDay()" />
+        <button class="go" id="searchBtn">Show trains <svg viewBox="0 0 92 32" aria-hidden="true"><use href="#train" /></svg></button>
       </div>
-    </section>
+    </form>
+    <form class="ticket-box" onsubmit="trackTicket(); return false">
+      <label for="ticket">Already have a ticket?</label>
+      <input type="text" id="ticket" placeholder="Train number or PNR" autocomplete="off" />
+      <button class="btn">Track it</button>
+    </form>
+  </section>
 
-    <section class="dashboard-grid">
-      <div class="dashboard-card alerts-card">
-        <h2>🛡️ Journey Guardian</h2>
+  <main>
+    <!-- HOME -->
+    <div id="tab-home" class="tab-content">
+      <section class="panel welcome">
+        <div id="lastTrain" hidden></div>
+        <h2>Search again <button id="recentClear" class="link-btn" onclick="clearRecent()" hidden>Clear</button></h2>
+        <p id="recentEmpty" class="note">Your searches will appear here. They are saved only in this browser.</p>
+        <div class="chips" id="recentList"></div>
+        <h2>Popular routes</h2>
+        <div class="chips" id="quickRoutes"></div>
+      </section>
+
+      <section class="stages">
+        <h2>Help at every stage of the journey</h2>
+        <div class="stage-line">
+          <svg class="stage-train" viewBox="0 0 92 32" aria-hidden="true"><use href="#train" /></svg>
+          <div class="stage">
+            <h3>Before you go</h3>
+            {{ tool('trains', 'Trains, seats and fares', 'With the delay to expect on arrival') }}
+            {{ tool('plan', 'AI planner', 'Say what matters, and AI agents pick a train') }}
+            {{ tool('delay', 'Delay forecast', 'How late a train usually is at your station') }}
+          </div>
+          <div class="stage">
+            <h3>On the way</h3>
+            {{ tool('live', 'Live train', 'Where it is now, its coaches and every stop') }}
+            {{ tool('pnr', 'PNR status', 'Is your ticket confirmed?') }}
+            {{ tool('station', 'Station board', 'Arrivals, departures and platforms') }}
+          </div>
+          <div class="stage">
+            <h3>If something goes wrong</h3>
+            {{ tool('journeys', 'Journey Guardian', 'Watches your train and emails you') }}
+            {{ tool('detective', 'Why is it late?', 'AI agents look for the real reason') }}
+            {{ tool('notices', 'Cancelled and diverted trains', 'The official notices') }}
+          </div>
+        </div>
+      </section>
+
+      <a class="map-card" href="/map" style="background-image: url({{ url_for('static', filename='images/map.jpg') }})">
+        <div>
+          <h2>Every train on the move</h2>
+          <p>See the whole network, tap any train for its route, and find the trains at any station.</p>
+          <span class="btn">Open the map</span>
+        </div>
+        <small>Satellite: EOxCloudless by EOX, modified Copernicus Sentinel data 2016 &amp; 2017. Labels: OpenStreetMap</small>
+      </a>
+    </div>
+
+    <!-- TRAINS: the results of the search -->
+    <div id="tab-trains" class="tab-content" hidden>
+      <div id="train-result"><p class="note empty">Fill in the signboard to see your trains.</p></div>
+    </div>
+
+    <!-- AI PLANNER: agents choose a train for the trip on the signboard -->
+    <div id="tab-plan" class="tab-content" hidden>
+      <section class="planner">
+        <h1><label for="planNeed">Say what matters, and AI agents will pick your train</label></h1>
+        <form class="planner-row" onsubmit="planTrip(); return false">
+          <textarea id="planNeed" rows="1" maxlength="300" placeholder="Exam on Monday at 10 am, travelling with my old mother, at most ₹2000 each"></textarea>
+          <button class="btn yellow" id="planBtn">Plan it for me</button>
+        </form>
+        <small>Any language works. Your words are sent to Google's AI, so leave out names and PNR numbers. AI answers can be wrong.</small>
+        <div id="plan-result"></div>
+        <p>Six agents work on it. The Listener reads your words. The Route, Risk and Comfort agents check the trains, their usual delays and the seats. The Planner picks a train and a backup, and the Critic argues against it.</p>
+      </section>
+    </div>
+
+    <!-- DELAY FORECAST -->
+    <div id="tab-delay" class="tab-content" hidden>
+      <form class="panel" onsubmit="predictDelay(); return false">
+        <h1>How late will it be?</h1>
+        <div class="form-row">
+          {{ pick('delayTrain', 'Train', 'Number or name') }}
+          {{ pick('delayStation', 'Station', 'Name or code') }}
+          <div class="form-group"><label for="delayDate">Day</label><input type="date" id="delayDate" /></div>
+          <button class="btn" id="delayBtn">Show the forecast</button>
+        </div>
+      </form>
+      <div id="delay-result"></div>
+    </div>
+
+    <!-- LIVE TRAIN -->
+    <div id="tab-live" class="tab-content" hidden>
+      <form class="panel" onsubmit="checkLiveStatus(); return false">
+        <h1>Where is my train?</h1>
+        <div class="form-row">
+          {{ pick('liveTrain', 'Train', 'Number or name, like 12566 or Bihar Sampark') }}
+          <button class="btn" id="liveBtn">Find it</button>
+        </div>
+      </form>
+      <div id="live-result"></div>
+    </div>
+
+    <!-- PNR -->
+    <div id="tab-pnr" class="tab-content" hidden>
+      <form class="panel" onsubmit="checkPNR(); return false">
+        <h1>Is my ticket confirmed?</h1>
+        <div class="form-row">
+          <div class="form-group"><label for="pnr">PNR number</label>
+            <input type="text" id="pnr" inputmode="numeric" maxlength="10" placeholder="10 digits, printed on your ticket" oninput="this.value=this.value.replace(/\D/g,'')" /></div>
+          <button class="btn" id="checkBtn">Check PNR</button>
+        </div>
+      </form>
+      <div id="pnr-result"></div>
+    </div>
+
+    <!-- STATION BOARD -->
+    <div id="tab-station" class="tab-content" hidden>
+      <form class="panel" onsubmit="showBoard(); return false">
+        <h1>What is coming to my station?</h1>
+        <div class="form-row">
+          {{ pick('boardStation', 'Station', 'Like Kanpur Central') }}
+          <div class="form-group"><label for="boardHours">Trains in the next</label>
+            <select id="boardHours"><option value="2">2 hours</option><option value="4">4 hours</option><option value="8">8 hours</option></select></div>
+          <button class="btn" id="boardBtn">Show the board</button>
+        </div>
+      </form>
+      <div id="board-result"></div>
+    </div>
+
+    <!-- MY JOURNEYS: sign in, and the Journey Guardian -->
+    <div id="tab-journeys" class="tab-content" hidden>
+      <section class="panel">
+        <h1>Journey Guardian</h1>
         <div id="signedOut">
-          <p class="dashboard-empty">Get an email when your train is late, cancelled or about to arrive. If it is serious, AI agents find out why and look for another train. We only keep your name, email address and journeys.</p>
+          <p>Get an email when your train is late, cancelled or about to arrive. If it is serious, AI agents find out why and look for another train. We only keep your name, email address and journeys.</p>
           <a class="google-btn" href="/login">Sign in with Google</a>
           <div id="alertMessageOut"></div>
         </div>
@@ -303,68 +214,54 @@
             <button class="link-btn" onclick="deleteAccount()">Delete account</button>
             <button class="link-btn" onclick="signOut()">Sign out</button></p>
           <p id="noEmails" class="late" hidden>This server cannot send emails yet, so no alerts will arrive. Add MAIL_ADDRESS and MAIL_PASSWORD to the .env file and restart.</p>
-          <div class="alert-form">
-            <div class="form-group">
-              <label for="alertTrainInput">Train</label>
-              <input type="text" id="alertTrainInput" placeholder="Number or name" autocomplete="off" />
-              <div class="autocomplete-list" id="alertTrainList" style="display:none;"></div>
-            </div>
-            <div class="form-group">
-              <label for="alertStation">You get on at</label>
-              <select id="alertStation"><option value="">Pick a train first</option></select>
-            </div>
-            <div class="form-group">
-              <label for="alertDestination">You get off at (optional)</label>
-              <select id="alertDestination"><option value="">Pick a train first</option></select>
-            </div>
-            <div class="form-group">
-              <label for="alertDate">Day you get on</label>
-              <input type="date" id="alertDate" />
-            </div>
-            <div class="form-group">
-              <label for="alertLimit">Be in the city by (optional)</label>
-              <input type="datetime-local" id="alertLimit" />
-            </div>
-            <button class="btn" id="alertBtn" onclick="addAlert()">Guard this journey</button>
-          </div>
+          <form class="form-row" onsubmit="addAlert(); return false">
+            {{ pick('alertTrain', 'Train', 'Number or name') }}
+            <div class="form-group"><label for="alertStation">You get on at</label><select id="alertStation"><option value="">Pick a train first</option></select></div>
+            <div class="form-group"><label for="alertDestination">You get off at (optional)</label><select id="alertDestination"><option value="">Pick a train first</option></select></div>
+            <div class="form-group"><label for="alertDate">Day you get on</label><input type="date" id="alertDate" /></div>
+            <div class="form-group"><label for="alertLimit">Be in the city by (optional)</label><input type="datetime-local" id="alertLimit" /></div>
+            <button class="btn" id="alertBtn">Guard this journey</button>
+          </form>
           <div id="alertMessage"></div>
-          <div class="dashboard-list" id="alertList"></div>
         </div>
-      </div>
-      <div class="dashboard-card">
-        <h2>Recent Searches <button id="recentClear" class="link-btn" onclick="clearRecent()" hidden>Clear</button></h2>
-        <p id="recentEmpty" class="dashboard-empty">Your searches will appear here. They are saved only in this browser.</p>
-        <div class="dashboard-list" id="recentList"></div>
-      </div>
-      <div class="dashboard-card">
-        <h2>Quick Routes</h2>
-        <div class="dashboard-list" id="quickRoutes"></div>
-      </div>
-    </section>
+      </section>
+      <div id="alertList"></div>
+    </div>
 
-    <p class="disclaimer">
-      Unofficial API for educational purposes. Not affiliated with Indian Railways or IRCTC.<br>
-      For official status visit <a href="https://www.indianrail.gov.in" target="_blank"
-        style="color:#2563eb;">indianrail.gov.in</a>
-    </p>
-  </div>
+    <!-- AI DETECTIVE -->
+    <div id="tab-detective" class="tab-content" hidden>
+      <form class="panel" onsubmit="startCase(); return false">
+        <h1>Will it really leave on time?</h1>
+        <p>AI agents check its coaches, the track, fog and official notices, then argue about the answer.</p>
+        <div class="form-row">
+          {{ pick('detectiveTrain', 'Train', 'Number or name') }}
+          {{ pick('detectiveStation', 'You get on at', 'Name or code') }}
+          <div class="form-group"><label for="detectiveDate">Day you get on</label><input type="date" id="detectiveDate" /></div>
+          <button class="btn" id="detectiveBtn">Find out why</button>
+        </div>
+      </form>
+      <div id="detective-result"></div>
+      <p class="note">Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>. AI answers can be wrong.</p>
+    </div>
 
-  <script src="{{ url_for('static', filename='js/common.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/pnr.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/notices.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/seats.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/trains.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/berths.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/live.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/station.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/team.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/detective.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/trip.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/delay.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/recent.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/autocomplete.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/alerts.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/home.js') }}"></script>
+    <!-- OFFICIAL NOTICES -->
+    <div id="tab-notices" class="tab-content" hidden>
+      <div class="panel">
+        <h1>Cancelled and diverted trains</h1>
+        <div class="form-group"><label for="noticeSearch">Find your train</label>
+          <input type="text" id="noticeSearch" placeholder="Number or name" autocomplete="off" /></div>
+      </div>
+      <div id="notice-result"></div>
+    </div>
+  </main>
+
+  <footer>Made for learning. Not connected with Indian Railways or IRCTC. Check
+    <a href="https://www.indianrail.gov.in" target="_blank" rel="noopener">the official site</a> before you travel.
+    Hindi station names: <a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a>.</footer>
+
+  {% for script in ['common', 'pnr', 'notices', 'seats', 'trains', 'berths', 'live', 'station', 'team', 'detective', 'trip', 'delay', 'recent', 'autocomplete', 'alerts', 'home'] %}
+  <script src="{{ url_for('static', filename='js/' ~ script ~ '.js') }}"></script>
+  {% endfor %}
 </body>
 
 </html>

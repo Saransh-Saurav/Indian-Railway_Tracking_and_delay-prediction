@@ -11,13 +11,13 @@ function stopRow(stop, here, delay, running) {
   const ahead = stop.status === 'upcoming';
   const minutes = (new Date(stop.scheduledDeparture) - new Date(stop.scheduledArrival)) / 60000;
   const food = running && ahead && minutes >= 5
-    ? `<a href="https://www.ecatering.irctc.co.in/station/${stop.stationCode}/outlets" target="_blank" rel="noopener">🍽 Order food</a>` : '';
+    ? `<a href="https://www.ecatering.irctc.co.in/station/${stop.stationCode}/outlets" target="_blank" rel="noopener">Order food</a>` : '';
   return `
     <li class="${ahead ? '' : 'passed'} ${here ? 'here' : ''}">
       ${timeCell(stop.scheduledArrival, stop.actualArrival, ahead ? delay : stop.delayArrival, ahead)}
       <div class="stop">
-        <strong>${stop.stationName}</strong>${here ? '<em>Train is here</em>' : ''}
-        <span>${Math.round(stop.distance ?? 0)} km${stop.platform ? ` · Platform <mark>${stop.platform}</mark>` : ''}</span>
+        <strong>${stop.stationName}</strong>${here ? `<em>Train is here</em>${TRAIN}` : ''}
+        <span>${Math.round(stop.distance ?? 0)} km${stop.platform ? `, platform <mark>${stop.platform}</mark>` : ''}</span>
         ${food}
       </div>
       ${timeCell(stop.scheduledDeparture, stop.actualDeparture, ahead ? delay : stop.delayDeparture, ahead)}
@@ -39,7 +39,7 @@ function dayCalendar(chosen, runDays = []) {
       aria-label="${format(day, { dateStyle: 'full' })}" onclick="checkLiveStatus('${value}')">${month}${day.getUTCDate()}</button>`;
   }
   return `
-    <button class="day-button" popovertarget="dayCalendar">📅 ${chosen ? format(new Date(chosen), { weekday: 'short', day: 'numeric', month: 'short' }) : 'Choose a day'}</button>
+    <button class="btn light" popovertarget="dayCalendar">${chosen ? format(new Date(chosen), { weekday: 'short', day: 'numeric', month: 'short' }) : 'Choose a day'}</button>
     <div id="dayCalendar" class="calendar" popover>
       <strong>Day the train started</strong>
       <div>${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(name => `<span>${name}</span>`).join('')}${cells}</div>
@@ -67,8 +67,8 @@ async function checkLiveStatus(day = '') {
   const input = $('liveTrainInput').value.trim();
   const trainNo = input.match(/\d{4,5}/)?.[0];
   const result = $('live-result');
-  if (!trainNo) { result.innerHTML = errBox('Missing train number', 'Please enter a train number or pick a train.'); return; }
-  await run($('liveBtn'), result, 'Fetching...', async () => {
+  if (!trainNo) { result.innerHTML = errBox('Missing train number', 'Type a train number, or pick a train from the list.'); return; }
+  await run($('liveBtn'), result, 'Finding your train', async () => {
     const { data } = await getJSON(`/live_status?train=${trainNo}&date=${day}`);
     saveRecent('live', `Train ${input}`, ['liveTrainInput']);
     const { train = {}, route = [], currentLocation: now = {}, delayMinutes: delay = 0, status, startDate } = data;
@@ -83,19 +83,34 @@ async function checkLiveStatus(day = '') {
       return heading + stopRow(stop, running && stop.stationCode === now.stationCode, delay, running);
     }).join('');
 
+    const place = await findStation(now.stationCode || '');
+    const next = running && stops.find(s => s.status === 'upcoming' && s.stationCode !== now.stationCode);
+    const end = stops.at(-1) || {};
+    const number = train.number || trainNo;
+    try {
+      localStorage.setItem('lastTrain', JSON.stringify({
+        train: number, name: train.name || number, near: now.stationName, delay, time: data.lastUpdatedAt || new Date(),
+        part: (now.distanceFromOriginKm || 0) / (end.distance || 1), from: stops[0]?.stationName, to: end.stationName,
+      }));
+      showLastTrain();
+    } catch { /* storage is off */ }
+
     return `
-      <div class="live-head">
+      <section class="live-now">
         <div>
-          <div class="train-name">${train.number || trainNo} ${train.name || ''}</div>
-          <div class="${delay > 0 ? 'late' : 'early'}">
-            ${running ? 'Now near' : 'Reached'} ${now.stationName || '—'} · ${delay > 0 ? `${delay} min late` : 'on time'}
-          </div>
-          <div class="train-meta">Updated ${data.lastUpdatedAt ? `${dayOf(data.lastUpdatedAt, { day: 'numeric', month: 'short' })}, ${formatTime(data.lastUpdatedAt)}` : '—'}</div>
+          <p>${number} ${train.name || ''}</p>
+          <h2>${delay > 0 ? `${delay} minute${delay > 1 ? 's' : ''} late` : 'On time'}</h2>
+          ${next ? `<p>Next stop ${next.stationName}, planned at ${formatTime(next.scheduledArrival)}.</p>` : ''}
+          <div class="plan-actions">${dayCalendar(startDate, train.runDays)}
+            ${next ? `<button class="btn light" onclick="investigate('${number}', '${next.stationCode}', '${next.scheduledArrival.slice(0, 10)}')">${delay > 0 ? 'Why is it late?' : 'Will it stay on time?'}</button>
+            <button class="btn yellow" onclick="alertFor('${number}', '${next.stationCode}', '${next.scheduledArrival.slice(0, 10)}')">Guard this journey</button>` : ''}</div>
         </div>
-        ${dayCalendar(startDate, train.runDays)}
-      </div>
-      ${train.coachPosition ? trainPicture(train.number || trainNo, train.coachPosition) : ''}
-      ${running ? berthForm(train.number || trainNo, stops) : ''}
+        <div class="post"><div><span lang="hi">${place.hindi || ''}</span><strong>${now.stationName || '—'}</strong>
+          <small>${running ? 'near here' : 'journey finished'}, updated ${data.lastUpdatedAt ? formatTime(data.lastUpdatedAt) : '—'}</small></div></div>
+      </section>
+      ${train.coachPosition ? `<h2>Where to stand</h2>${trainPicture(number, train.coachPosition)}` : ''}
+      ${running ? berthForm(number, stops) : ''}
+      <h2>Every stop</h2>
       <ol class="timeline">${rows}</ol>`;
   });
 }

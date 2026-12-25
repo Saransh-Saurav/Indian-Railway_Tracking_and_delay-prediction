@@ -1,20 +1,16 @@
 // Shared by the AI tabs: shows each agent's step as soon as the server sends it
 const AGENTS = {
-  train: ['🚆', 'Live status'], chief: ['🕵️', 'Chief'], coaches: ['🔗', 'Coach agent'], track: ['🛤️', 'Track agent'],
-  weather: ['🌫️', 'Weather agent'], notices: ['📢', 'Notice agent'], history: ['📈', 'History agent (ML)'], skeptic: ['🤨', 'Skeptic'],
-  route: ['🗺️', 'Route agent'], listener: ['👂', 'Listener'], risk: ['⏱️', 'Risk agent (ML)'], comfort: ['💺', 'Comfort agent'],
-  planner: ['🧭', 'Planner'], critic: ['🤨', 'Critic'],
+  train: 'Live status', chief: 'Chief', coaches: 'Coach agent', track: 'Track agent', weather: 'Weather agent',
+  notices: 'Notice agent', history: 'History agent (ML)', skeptic: 'Skeptic', route: 'Route agent', listener: 'Listener',
+  risk: 'Risk agent (ML)', comfort: 'Comfort agent', planner: 'Planner', critic: 'Critic',
 };
 
-function stepCard(step) {
-  const [icon, name] = AGENTS[step.agent];
-  return `<div class="step by-${step.agent}"><span>${icon}</span><div><b>${name}</b>${step.convinced === false ? ' <em>objects</em>' : ''}<br>${step.text}</div></div>`;
-}
+const stepCard = step => `<div class="step by-${step.agent}"><b>${AGENTS[step.agent]}</b>${step.convinced === false ? ' <em>objects</em>' : ''}<p>${step.text}</p></div>`;
 
 // `cards` holds the drawing of a team's last step, such as { verdict: verdictCard }
 async function runTeam(button, result, url, cards) {
   button.disabled = true;
-  result.innerHTML = '<div class="steps"></div><div class="working"><div class="spinner"></div> The team is working…</div>';
+  result.innerHTML = '<div class="steps"></div>' + loader('The agents are working');
   const show = html => result.firstChild.insertAdjacentHTML('beforeend', html);
   try {
     const reply = await fetch(url);
