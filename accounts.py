@@ -101,8 +101,9 @@ def alerts_need_login():
 @accounts.route("/api/alerts")
 def list_alerts():
     with database() as db:
-        rows = db.execute("SELECT id, train, station, day, told_delay FROM alerts WHERE user_id = ? ORDER BY day", [session["user_id"]])
-        return jsonify([dict(row) for row in rows])
+        rows = db.execute("SELECT id, train, station, day, destination, be_there_by FROM alerts WHERE user_id = ? ORDER BY day", [session["user_id"]]).fetchall()
+        return jsonify([{**row, "events": [dict(e) for e in db.execute(
+            "SELECT time, kind, text FROM events WHERE alert_id = ? ORDER BY rowid DESC", [row["id"]])]} for row in rows])
 
 
 @accounts.route("/api/alerts", methods=["POST"])
@@ -110,14 +111,20 @@ def add_alert():
     if not mail_ready():
         return jsonify({"error": "This server cannot send emails yet, so the alert was not saved."}), 503
     wanted = request.get_json()
-    train, station = str(wanted.get("train", "")), str(wanted.get("station", ""))
+    train, station, destination = (str(wanted.get(name) or "") for name in ("train", "station", "destination"))
     now = now_in_india()
     try:
         day = now.fromisoformat(str(wanted.get("date", ""))).date()
-    except ValueError:
+        limit = now.fromisoformat(wanted["be_there_by"]).isoformat() if wanted.get("be_there_by") else None
+    except (ValueError, TypeError):
         return jsonify({"error": "The date is not valid."}), 400
-    if station not in [stop[0] for stop in TIMETABLE.get(train, [])]:
+    stops = [stop[0] for stop in TIMETABLE.get(train, [])]
+    if station not in stops:
         return jsonify({"error": "This train does not stop there in our timetable."}), 400
+    if destination and destination not in stops[stops.index(station) + 1:]:
+        return jsonify({"error": "This train does not go there from your station."}), 400
+    if limit and not destination:
+        return jsonify({"error": "Please also choose where you get off."}), 400
     if not now.date() <= day <= now.date() + timedelta(days=120):
         return jsonify({"error": "Please choose a day in the next 120 days."}), 400
     check = max(now, first_check(Case(train, station, day)))
@@ -125,8 +132,9 @@ def add_alert():
         count = db.execute("SELECT COUNT(*) FROM alerts WHERE user_id = ?", [session["user_id"]]).fetchone()[0]
         if count >= MAX_ALERTS:
             return jsonify({"error": f"You can have {MAX_ALERTS} alerts. Please delete one first."}), 400
-        db.execute("INSERT OR IGNORE INTO alerts (user_id, train, station, day, next_check) VALUES (?, ?, ?, ?, ?)",
-                   [session["user_id"], train, station, day.isoformat(), check.isoformat()])
+        db.execute("INSERT INTO alerts (user_id, train, station, day, next_check, destination, be_there_by) VALUES (?, ?, ?, ?, ?, ?, ?) "
+                   "ON CONFLICT DO UPDATE SET destination = excluded.destination, be_there_by = excluded.be_there_by",
+                   [session["user_id"], train, station, day.isoformat(), check.isoformat(), destination or None, limit])
     return jsonify({"first_email": check.isoformat()}), 201
 
 

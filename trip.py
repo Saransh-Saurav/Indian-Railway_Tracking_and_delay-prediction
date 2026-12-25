@@ -98,8 +98,8 @@ def timetabled(leg):
     return Case(leg["train"], leg["from"], leg["leave"].date()) if known else None
 
 
-def still_possible(trips, now):
-    """Leaves out trains that are cancelled or have left, and adds other official notices as warnings."""
+def still_possible(trips, skip, now):
+    """Leaves out the train to skip and trains that are cancelled or have left, and adds other official notices as warnings."""
     try:
         notices = {(n["train"], n["day"]): n for n in railway_notices()}
         warning = []
@@ -110,7 +110,7 @@ def still_possible(trips, now):
         runs = [(leg["train"], ((run := timetabled(leg)) and run.start_day or leg["leave"].date()).isoformat()) for leg in trip.legs]
         found = [notices[run] for run in runs if run in notices]
         trip.warnings += warning + [f"{n['train']}: {n['text']}" for n in found]
-        if trip.leave > now and "CANCELLED" not in [n["kind"] for n in found]:
+        if skip not in [leg["train"] for leg in trip.legs] and trip.leave > now and "CANCELLED" not in [n["kind"] for n in found]:
             kept.append(trip)
     return kept
 
@@ -222,7 +222,7 @@ def listen(words, trips, day, now):
 
 def wish_text(wish):
     limit = f"Be at the station by {wish['need_by']:%a %d %b %H:%M}, 1 hour before." if wish["need_by"] else "No time limit."
-    extra = [f"Class {wish['travel_class']}." if wish["travel_class"] != "any" else "", f"At most ₹{wish['max_fare']}." if wish["max_fare"] else "",
+    extra = [f"This replaces a train at {wish['near']:%a %d %b %H:%M}, so leaving near that time is best." if wish["near"] else "", f"Class {wish['travel_class']}." if wish["travel_class"] != "any" else "", f"At most ₹{wish['max_fare']}." if wish["max_fare"] else "",
              "Lower berth." if wish["lower_berth"] else "", "No change of train." if wish["avoid_changes"] else "", f"Most important: {wish['priority']}."]
     return " ".join([wish["summary"], limit, *filter(None, extra)])
 
@@ -255,12 +255,14 @@ def view(trip):
 
 # ---- The orchestrator ----
 
-def plan(start, end, day, words, now):
+def plan(start, end, day, words, skip, now):
     """Run the team and report every step as it happens."""
     now = now.replace(tzinfo=None)
-    trips = still_possible(direct(start, end, day), now)
+    trips = still_possible(direct(start, end, day), skip, now)
     yield {"agent": "route", "text": f"Found {len(trips)} direct trains that you can still take on {day:%a %d %b}."}
     wish = listen(words, trips, day, now)
+    replaced = timetabled({"train": skip, "from": start, "leave": datetime.combine(day, time())})
+    wish["near"] = replaced and replaced.planned
     yield {"agent": "listener", "text": wish_text(wish)}
     board, left = [], [s for s in SEARCHES if s != "direct trains" and not (s == "a day earlier" and day <= now.date())
                        and not (s == "a change of train" and wish["avoid_changes"])]
@@ -269,7 +271,8 @@ def plan(start, end, day, words, now):
         """The Risk agent judges every trip, and the Comfort agent the best few (the seat service allows 10 requests a minute)."""
         for trip in found:
             judge_arrival(trip, wish["need_by"])
-        found.sort(key=lambda t: (RISKS.index(t.risk), t.late if wish["priority"] == "arrive on time" else t.minutes))
+        found.sort(key=lambda t: (RISKS.index(t.risk), abs(t.leave - wish["near"]).total_seconds() if wish["near"]
+                                  else t.late if wish["priority"] == "arrive on time" else t.minutes))
         best = found[:most]
         if best:
             late = sum(t.risk == "too late" for t in found)
@@ -282,7 +285,7 @@ def plan(start, end, day, words, now):
     def look(kind):
         left.remove(kind)
         try:
-            found = still_possible(SEARCHES[kind](start, end, day), now)
+            found = still_possible(SEARCHES[kind](start, end, day), skip, now)
         except (requests.RequestException, KeyError):
             found = []
         yield {"agent": "route", "text": f"Also looked for {kind}: {len(found)} found."}

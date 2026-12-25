@@ -53,8 +53,8 @@ def team(monkeypatch):
     return answers
 
 
-def plan(words="exam at 10"):
-    return list(trip.plan("NDLS", "PNBE", DAY, words, NOW))
+def plan(words="exam at 10", skip=""):
+    return list(trip.plan("NDLS", "PNBE", DAY, words, skip, NOW))
 
 
 def test_the_team_works_in_order(team):
@@ -90,6 +90,18 @@ def test_cancelled_trains_are_left_out(team):
         team["notices"][0]["day"] = run.start_day.isoformat()
     plan()
     assert "12394 on 27 Dec" not in team["options"][0]
+
+
+def test_the_train_to_skip_is_never_offered(team):
+    plan(skip="12394")
+    assert "12394" not in str(team["options"])
+
+
+def test_a_replacement_leaves_near_the_old_time(team):
+    team["wish"]["arrive_by"] = ""
+    team["trains"] = [found("12394", "12:45"), found("12310", "20:00", 300), found("13292", "13:30"), found("12310", "13:00"), found("12310", "06:00", 200)]
+    plan(skip="12566")  # leaves Delhi at 12:45
+    assert team["options"][0] == ["12394 on 27 Dec", "12310 on 27 Dec", "13292 on 27 Dec"]
 
 
 def test_the_budget_picks_a_cheaper_class_or_rules_the_trip_out(team):

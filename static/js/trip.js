@@ -7,7 +7,7 @@ const tripDetails = trip => `${tripLegs(trip)}<p>${trip.arrival}<br>${trip.cost}
 
 function planCard({ choice, backup, reason, next }) {
   const first = choice.legs[0];
-  const details = `'${first.train}', '${first.from}', '${choice.day}'`;
+  const details = `'${first.train}', '${first.from}', '${choice.day}', '${first.to}'`;
   return `
     <div class="verdict">
       <small>YOUR PLAN</small>
@@ -15,7 +15,7 @@ function planCard({ choice, backup, reason, next }) {
       <p>${reason}</p>
       ${tripDetails(choice)}
       <div class="plan-actions">
-        <button onclick="alertFor(${details})">🔔 Email me about this train</button>
+        <button onclick="alertFor(${details})">🛡️ Guard this journey</button>
         ${choice.day <= $('detectiveDate').max ? `<button onclick="investigate(${details})">🕵️ Will it leave on time?</button>` : ''}
       </div>
       <b>What to do next</b>
@@ -34,12 +34,13 @@ async function planTrip() {
 }
 
 // The plan's buttons fill in the other forms
-async function alertFor(train, station, day) {
+async function alertFor(train, station, day, destination) {
   $('alertTrainInput').value = train;
   $('alertDate').value = day;
   document.querySelector('.alerts-card').scrollIntoView({ behavior: 'smooth' });
   await loadAlertStops({ code: train }).catch(() => {}); // a new train may be missing from our timetable
   $('alertStation').value = station;
+  $('alertDestination').value = destination;
 }
 
 function investigate(train, station, day) {

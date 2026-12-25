@@ -41,10 +41,12 @@ A full-featured Indian Railway tracking web app with **PNR status checking**, **
 - Judges arrival with the ML forecast, checks seats and fares, and looks a day earlier when nothing is safe
 - A Critic agent attacks the plan, and code removes every trip that breaks your rules before the AI can choose it
 
-### 🔔 Sign In and Email Alerts
+### 🛡️ Sign In and Journey Guardian
 - Sign in with Google; the app never sees a password
 - Emails when a train is late, changes by 15 minutes or more, is cancelled, or is about to arrive
 - Before a train starts, the alert already uses the delay of its incoming coaches
+- When it is serious, the Guardian calls the AI team that can help: the Detective explains the delay, and the Trip team finds another train
+- Tells you when a refund is possible, and what to do before the train leaves
 
 ### 🗺️ Rail Map
 - 8,873 stations and the railway network on a satellite or dark map
@@ -95,6 +97,7 @@ Average error on 300,000 records from January and February 2026, using only earl
 ├── database.py          # The SQLite file with users and alerts
 ├── detective.py         # AI agent team that investigates delays
 ├── trip.py              # AI agent team that plans a trip
+├── guardian.py          # Calls the right team when a watched train is in trouble
 ├── rakes.py             # Which train brings another train's coaches
 ├── build_rakes.py       # Finds those coach links in past delays
 ├── sources.py           # Outside services

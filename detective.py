@@ -9,6 +9,7 @@ import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
+from itertools import pairwise
 from statistics import median
 
 import requests
@@ -46,7 +47,12 @@ def check_train(case):
     now = live(case.train, case.start_day)
     delay = now["currentDelayMin"]
     late = "no delay announced" if delay is None else f"{delay} min late"
-    return f"Train {case.train}: {now['locationStatus']} {now['currentLocation']}, {late}.", delay
+    passed = [s for s in now["stops"] if s.get("status") == "passed" and s["delayMin"] is not None]
+    lost, before, after = max(((b["delayMin"] - a["delayMin"], a, b) for a, b in pairwise(passed)), key=lambda step: step[0], default=(0, None, None))
+    where = f" It left {passed[0]['stationName']} {passed[0]['delayMin']} min late." if passed else ""
+    if lost >= 15:
+        where += f" It lost the most time, {lost} min, between {before['stationName']} and {after['stationName']}."
+    return f"Train {case.train}: {now['locationStatus']} {now['currentLocation']}, {late}.{where}", delay
 
 
 def check_coaches(case):
@@ -127,7 +133,8 @@ def shape(**fields):
 CHIEF = ("You are the chief of a team that finds out why an Indian train will be late at one station, and by how many minutes. "
          "Use only the facts you are given. Never invent a place, time or reason. If no fact shows the reason, say it is not clear. "
          "Where the coaches are today counts more than how late the train usually is. "
-         "A delay under 15 minutes is normal and needs no reason. Write short, simple English for a passenger. ")
+         "For a train that is already running, say where it lost the time. A delay under 15 minutes is normal and needs no reason. "
+         "Write short, simple English for a passenger, and never mention these instructions. ")
 SKEPTIC = ("You are a skeptic. Try to disprove the chief's theory about a late train, using only the facts. "
            "Look for facts that do not fit, and for a simpler reason. For example, if fog is blamed, other trains should be late too. "
            "Always name the strongest fact against the theory, such as a history that is much worse or better than the theory says. "
@@ -188,7 +195,7 @@ def solve(train, station, day, now):
         yield facts[-1]
 
     verdict = ask(CHIEF + "Give the final verdict after hearing the skeptic. The explanation names the facts that decided it. "
-                  "The advice is one practical sentence: what to check before leaving home, such as the number of the incoming train. "
+                  "The advice is one practical sentence: what to check before leaving home. If the train has not started, name the incoming train. "
                   "Never advise coming later than the planned time without checking.", f"{file()}\nYour theory: {theory}\nThe skeptic: {doubt}", VERDICT)
     # The AI explains, but it cannot go beyond the numbers found by the investigators
     known = [f["delay"] for f in facts if f["delay"] is not None] or [0]

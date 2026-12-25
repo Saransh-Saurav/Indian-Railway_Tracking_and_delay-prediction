@@ -292,9 +292,9 @@
 
     <section class="dashboard-grid">
       <div class="dashboard-card alerts-card">
-        <h2>🔔 Email Alerts</h2>
+        <h2>🛡️ Journey Guardian</h2>
         <div id="signedOut">
-          <p class="dashboard-empty">Get an email when your train is late, cancelled or about to arrive. We only keep your name, email address and alerts.</p>
+          <p class="dashboard-empty">Get an email when your train is late, cancelled or about to arrive. If it is serious, AI agents find out why and look for another train. We only keep your name, email address and journeys.</p>
           <a class="google-btn" href="/login">Sign in with Google</a>
           <div id="alertMessageOut"></div>
         </div>
@@ -310,14 +310,22 @@
               <div class="autocomplete-list" id="alertTrainList" style="display:none;"></div>
             </div>
             <div class="form-group">
-              <label for="alertStation">Your station</label>
+              <label for="alertStation">You get on at</label>
               <select id="alertStation"><option value="">Pick a train first</option></select>
             </div>
             <div class="form-group">
-              <label for="alertDate">Day at this station</label>
+              <label for="alertDestination">You get off at (optional)</label>
+              <select id="alertDestination"><option value="">Pick a train first</option></select>
+            </div>
+            <div class="form-group">
+              <label for="alertDate">Day you get on</label>
               <input type="date" id="alertDate" />
             </div>
-            <button class="btn" id="alertBtn" onclick="addAlert()">Alert me</button>
+            <div class="form-group">
+              <label for="alertLimit">Be in the city by (optional)</label>
+              <input type="datetime-local" id="alertLimit" />
+            </div>
+            <button class="btn" id="alertBtn" onclick="addAlert()">Guard this journey</button>
           </div>
           <div id="alertMessage"></div>
           <div class="dashboard-list" id="alertList"></div>

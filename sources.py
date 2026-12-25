@@ -48,7 +48,7 @@ def seats(train, start, end, travel_class, day):
     return irctc_get(f"/trains/{train}/availability", **{"from": start, "to": end, "class": travel_class}, date=f"{day:%d-%m-%Y}")["availability"]
 
 
-@cached(TTLCache(maxsize=1, ttl=1800), lock=Lock())
+@cached(TTLCache(maxsize=1, ttl=3600), lock=Lock())
 def railway_notices():
     """Every cancelled, diverted or rescheduled train, from the railway's official notices."""
     return [

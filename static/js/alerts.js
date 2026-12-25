@@ -14,17 +14,30 @@ async function showAccount() {
 async function showAlerts() {
   const alerts = await getJSON('/api/alerts');
   $('alertList').innerHTML = alerts.map(a => `
-    <div class="dashboard-item">
-      <span class="dashboard-item-title">${a.train} at ${a.station}</span>
-      <span class="dashboard-item-route">${dayOf(a.day, { weekday: 'short', day: 'numeric', month: 'short' })}
-        ${a.told_delay === null ? '' : ` · ${a.told_delay} min late`}
-        <button class="link-btn" onclick="removeAlert(${a.id})">Delete</button></span>
-    </div>`).join('') || '<p class="dashboard-empty">No alerts yet.</p>';
+    <div class="journey">
+      <div class="dashboard-item-title">${a.train} · ${a.station}${a.destination ? ` → ${a.destination}` : ''}
+        <button class="link-btn" onclick="removeAlert(${a.id})">Delete</button>
+        ${a.destination ? `<button class="link-btn" onclick="findAnother(this, '${a.train}', '${a.station}', '${a.destination}', '${a.day}', '${a.be_there_by || ''}')">Find another train</button>` : ''}</div>
+      <small>${dayOf(a.day, { weekday: 'short', day: 'numeric', month: 'short' })}${a.be_there_by ? ` · be there by ${moment(a.be_there_by)}` : ''}</small>
+      ${a.events.map(e => `<div class="event ${e.kind}"><small>${moment(e.time)}</small> ${e.text}</div>`).join('') || '<div class="event">Watching. No news yet.</div>'}
+      <div class="another"></div>
+    </div>`).join('') || '<p class="dashboard-empty">No journeys yet.</p>';
+}
+
+const moment = time => new Date(`${time}+05:30`).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+// The Trip team, leaving out the train of this journey
+async function findAnother(button, train, from, to, day, limit) {
+  const need = limit ? `I must be there by ${limit}.` : '';
+  await runTeam(button, button.closest('.journey').querySelector('.another'),
+    `/api/trip?from=${from}&to=${to}&date=${day}&skip=${train}&need=${encodeURIComponent(need)}`, { plan: planCard });
 }
 
 async function loadAlertStops(train) {
   const { stops } = await getJSON(`/api/trains/${train.code}/route`);
-  $('alertStation').innerHTML = stops.map(s => `<option value="${s.code}">${s.name}</option>`).join('');
+  const options = stops.map(s => `<option value="${s.code}">${s.name}</option>`);
+  $('alertStation').innerHTML = options.join('');
+  $('alertDestination').innerHTML = '<option value="">Not needed</option>' + options.slice(1).join('');
 }
 
 async function addAlert() {
@@ -32,7 +45,9 @@ async function addAlert() {
   const station = $('alertStation').value;
   if (!train || !station) { $('alertMessage').innerHTML = errBox('Missing details', 'Please pick a train from the list, then a station.'); return; }
   await run($('alertBtn'), $('alertMessage'), 'Saving...', async () => {
-    const reply = await (await send('/api/alerts', 'POST', { train, station, date: $('alertDate').value })).json();
+    const reply = await (await send('/api/alerts', 'POST', {
+      train, station, date: $('alertDate').value, destination: $('alertDestination').value, be_there_by: $('alertLimit').value,
+    })).json();
     if (reply.error) throw new Error(reply.error);
     await showAlerts();
     const first = `${reply.first_email}+05:30`;

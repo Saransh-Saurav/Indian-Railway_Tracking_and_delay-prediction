@@ -269,7 +269,7 @@ def stream(team, *case):
 def trip_team():
     trip, error = trip_details()
     day, bad_day = parse_day()
-    return error or bad_day or stream(plan, trip["from"], trip["to"], day, request.args.get("need", "").strip()[:300])
+    return error or bad_day or stream(plan, trip["from"], trip["to"], day, request.args.get("need", "").strip()[:300], request.args.get("skip", ""))
 
 
 @app.route("/api/detective")

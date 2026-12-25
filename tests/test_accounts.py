@@ -20,6 +20,7 @@ def private_copy(monkeypatch, tmp_path):
     monkeypatch.setitem(web.app.config, "SESSION_COOKIE_SECURE", False)
     monkeypatch.setattr(accounts, "now_in_india", lambda: NOW)
     monkeypatch.setattr(accounts, "mail_ready", lambda: True)
+    monkeypatch.setattr(alerts, "advise", lambda *details: {})  # the Guardian has its own tests
 
 
 def visitor(google_id=None):
@@ -68,7 +69,9 @@ def test_users_cannot_see_or_delete_the_alerts_of_others():
     assert asha.delete(f"/api/alerts/{number}").status_code == 204
 
 
-@pytest.mark.parametrize("changes", [{"station": "MAS"}, {"train": "1"}, {"date": "2026-12-24"}, {"date": "soon"}])
+@pytest.mark.parametrize("changes", [{"station": "MAS"}, {"train": "1"}, {"date": "2026-12-24"}, {"date": "soon"},
+                                     {"destination": "NDLS"}, {"destination": "MAS"}, {"be_there_by": "2026-12-26T10:00"},
+                                     {"destination": "CNB", "be_there_by": "later"}])
 def test_impossible_alerts_are_refused(changes):
     assert add(visitor("asha"), **changes).status_code == 400
 
@@ -92,7 +95,7 @@ def test_deleting_the_account_deletes_everything():
 def test_emails_are_sent_only_for_news(monkeypatch):
     sent, now = [], {"delay": 0, "cancelled": False}
     monkeypatch.setattr(alerts, "send_email", lambda to, subject, text: sent.append(subject.split(": ")[1]))
-    monkeypatch.setattr(alerts, "is_cancelled", lambda case: now["cancelled"])
+    monkeypatch.setattr(alerts, "official_notice", lambda case: {"kind": "CANCELLED"} if now["cancelled"] else None)
     monkeypatch.setattr(alerts, "delay_at_station", lambda case: (now["delay"], ""))
     asha = visitor("asha")
     add(asha)

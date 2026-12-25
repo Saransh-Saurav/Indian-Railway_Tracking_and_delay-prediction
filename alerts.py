@@ -11,9 +11,10 @@ import requests
 
 from database import database
 from detective import Case, check_coaches, live
+from guardian import advise
 from railmap import TIMETABLE
 from search import STATIONS, TRAINS
-from sources import irctc_get
+from sources import railway_notices
 
 STATION_NAMES = {s["code"]: s["name"] for s in STATIONS}
 TRAIN_NAMES = {t["code"]: t["name"] for t in TRAINS}
@@ -40,9 +41,9 @@ def send_email(to, subject, text):
         server.send_message(message)
 
 
-def is_cancelled(case):
-    return any(t["trainNumber"] == case.train and t["startDate"] == f"{case.start_day:%d-%m-%Y}" and not t["isPartial"]
-               for t in irctc_get("/trains/cancelled")["trains"])
+def official_notice(case):
+    """The railway's notice about this run: cancelled, diverted, partly cancelled or rescheduled."""
+    return next((n for n in railway_notices() if n["train"] == case.train and n["day"] == case.start_day.isoformat()), None)
 
 
 def delay_at_station(case):
@@ -69,10 +70,19 @@ def news(alert, delay, cancelled, minutes_left):
     return None
 
 
+def remember(alert, now, kind, text):
+    """Keeps what the Guardian did, for the page and so that no team is called twice."""
+    with database() as db:
+        db.execute("INSERT INTO events VALUES (?, ?, ?, ?)", [alert["id"], now.isoformat(), kind, text])
+
+
 def check(alert, now):
     case = Case(alert["train"], alert["station"], date.fromisoformat(alert["day"]))
-    cancelled = is_cancelled(case)
+    notice = official_notice(case)
+    cancelled = bool(notice) and notice["kind"] == "CANCELLED"
     delay, reason = (alert["told_delay"] or 0, "The railway has cancelled this train.") if cancelled else delay_at_station(case)
+    if notice and not cancelled:
+        reason += f" Official notice: {notice['text']}."
     expected = case.planned + timedelta(minutes=delay)
     minutes_left = (expected - now).total_seconds() / 60
     if minutes_left < -30:
@@ -86,10 +96,18 @@ def check(alert, now):
         send_email(alert["email"], f"{case.train} at {place}: {headline}",
                    f"{train}\n{times}\n{reason}\n\nThis is an estimate from unofficial data. Check the official status before you travel.\n"
                    "You asked for this alert in Indian Railway Tracker. Sign in there to delete it.")
+        remember(alert, now, "news", f"{headline[0].upper()}{headline[1:]}. {reason}")
     with database() as db:
         db.execute("UPDATE alerts SET next_check = ?, told_cancelled = ?, told_soon = ?, told_delay = ? WHERE id = ?", [
             (now + timedelta(minutes=30 if minutes_left > 180 else 10)).isoformat(), cancelled,
             alert["told_soon"] or minutes_left <= 45, delay if headline else alert["told_delay"], alert["id"]])
+        already = [event["kind"] for event in db.execute("SELECT kind FROM events WHERE alert_id = ?", [alert["id"]])]
+    advice = headline and advise(alert, case, delay, cancelled, already, now)
+    if advice:
+        send_email(alert["email"], f"{case.train}: what you can do now", "\n\n".join(advice.values())
+                   + "\n\nWritten with AI from unofficial data. Check IRCTC before you book, cancel or claim.")
+        for kind, text in advice.items():
+            remember(alert, now, kind, text)
 
 
 def check_all(now):

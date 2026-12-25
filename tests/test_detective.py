@@ -84,6 +84,13 @@ def test_a_broken_source_does_not_stop_the_case(team, monkeypatch):
     assert solve()[-1]["agent"] == "verdict"
 
 
+def test_a_running_train_shows_where_it_lost_time(monkeypatch):
+    stops = [{"stationName": name, "status": "passed", "delayMin": late} for name, late in (("A", 5), ("B", 10), ("C", 80))]
+    monkeypatch.setattr(detective, "live", lambda *_: {"locationStatus": "departed from", "currentLocation": "C", "currentDelayMin": 80, "stops": stops})
+    text, _ = detective.check_train(detective.Case("12566", "CNB", DAY))
+    assert text.endswith("It left A 5 min late. It lost the most time, 70 min, between B and C.")
+
+
 def test_bad_cases_never_reach_the_ai(team):
     get = web.app.test_client().get
     assert get("/api/detective?train=12566&station=MAS").status_code == 404

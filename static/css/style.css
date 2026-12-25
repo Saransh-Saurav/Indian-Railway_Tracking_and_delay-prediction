@@ -227,6 +227,7 @@ label {
 }
 
 input[type="text"],
+input[type="datetime-local"],
 input[type="date"] {
   width: 100%;
   padding: 0.58rem 0.82rem;
@@ -986,10 +987,15 @@ input::placeholder {
 .account { color: var(--text-main); font-size: 0.85rem; font-weight: 600; }
 .account small { color: var(--text-soft); font-weight: 400; }
 .account .link-btn, #alertList .link-btn { margin-left: 14px; }
-#alertList .dashboard-item { min-height: 0; cursor: default; }
-.alert-form { display: grid; grid-template-columns: 1.3fr 1fr 1fr auto; gap: 12px; align-items: end; margin-top: 12px; }
+.journey { padding: 0.8rem 0.9rem; border: 1px solid var(--border-soft); border-radius: 12px; background: #f9fbff; color: var(--text-main); font-size: 0.82rem; }
+.journey small { color: var(--text-soft); }
+.event { margin-top: 8px; padding-left: 10px; border-left: 3px solid #94a3b8; white-space: pre-line; }
+.event.reason { border-color: #d97706; }
+.event.plan, .event.refund { border-color: #15803d; }
+.journey .verdict small { color: inherit; }
+.alert-form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 12px; align-items: end; margin-top: 12px; }
 .alert-form .btn { margin-bottom: 0.7rem; }
-.alert-form input, .alert-form select, .alert-form .btn { height: 46px; box-sizing: border-box; }
+.alert-form input, .alert-form select, .alert-form .btn { width: 100%; height: 46px; box-sizing: border-box; }
 .alert-form select { width: 100%; padding: 0 0.7rem; border: 1.5px solid #e2e8f0; border-radius: 10px; background: white; font: inherit; }
 #alertMessage { margin-bottom: 10px; font-size: 0.82rem; }
 @media (max-width: 720px) { .alert-form { grid-template-columns: 1fr; gap: 0; } }
