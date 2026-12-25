@@ -15,7 +15,8 @@ from delays import STOPS, delay_status, forecast, live_delay
 from detective import solve
 from railmap import TIMETABLE, route_line, trains_at, trains_now
 from search import STATIONS, TRAINS, search
-from sources import connections, irctc_get, rail_get, railway_notices, vacant_berths
+from sources import connections, fares, irctc_get, rail_get, railway_notices, seats, trains_on, vacant_berths
+from trip import plan
 
 STATION_NAMES = {s["code"]: s["name"] for s in STATIONS}
 TRAINS_BY_CODE = {t["code"]: t for t in TRAINS}
@@ -49,12 +50,6 @@ def parse_day():
     if day < today_ist():
         return None, (jsonify({"error": "Please choose today or a later date."}), 400)
     return day, None
-
-
-# Repeated requests are answered from memory, which saves the monthly API quota
-@cached(TTLCache(maxsize=500, ttl=6 * 3600), lock=Lock())
-def trains_on(start, end, day):
-    return rail_get(f"/trains/between/{start}/{end}?date={day}")
 
 
 def keep_until(key, reply, now):
@@ -217,18 +212,18 @@ def trip_details():
 
 
 @app.route("/api/fares")
-def fares():
+def train_fares():
     trip, error = trip_details()
-    return error or jsonify(irctc_get(f"/trains/{trip.pop('train', '')}/fare", **{**trip, "class": "all"})["fares"])
+    return error or jsonify(fares(trip.get("train"), trip["from"], trip["to"]))
 
 
 @app.route("/api/seats")
-def seats():
+def train_seats():
     trip, error = trip_details()
     day, bad_day = parse_day()
     if error or bad_day:
         return error or bad_day
-    return jsonify(irctc_get(f"/trains/{trip.pop('train', '')}/availability", **trip, date=f"{day:%d-%m-%Y}")["availability"])
+    return jsonify(seats(trip.get("train"), trip["from"], trip["to"], trip.get("class"), day))
 
 
 @app.route("/api/connections")
@@ -247,12 +242,38 @@ def seat_chart():
     return error or jsonify(vacant_berths(train, station, day.isoformat()))
 
 
-solved_cases = TTLCache(maxsize=200, ttl=600)
+finished = TTLCache(maxsize=200, ttl=600)  # answers of the AI teams
+
+
+def stream(team, *case):
+    """Sends each step of an AI team as one line of JSON, as soon as it is known."""
+    if not os.getenv("GEMINI_API_KEY"):
+        return jsonify({"error": "GEMINI_API_KEY not configured."}), 500
+
+    def steps():
+        key, done = (team, *case), []
+        try:
+            for step in finished.get(key) or team(*case, now_ist()):
+                done.append(step)
+                yield json.dumps(step) + "\n"
+            if "could not be checked" not in str(done):  # an incomplete answer is worth another try
+                finished[key] = done
+        except (requests.RequestException, KeyError, ValueError) as problem:
+            app.logger.warning("The AI team stopped: %r", problem)
+            yield json.dumps({"error": "A service did not answer, or its free limit is used up. Please try again in a minute."}) + "\n"
+
+    return Response(steps(), mimetype="application/x-ndjson")
+
+
+@app.route("/api/trip")
+def trip_team():
+    trip, error = trip_details()
+    day, bad_day = parse_day()
+    return error or bad_day or stream(plan, trip["from"], trip["to"], day, request.args.get("need", "").strip()[:300])
 
 
 @app.route("/api/detective")
 def detective():
-    """Sends each step of the investigation as one line of JSON, as soon as it is known."""
     train, station = request.args.get("train", "").zfill(5), request.args.get("station", "").upper()
     day, error = parse_day()
     if error:
@@ -261,21 +282,7 @@ def detective():
         return jsonify({"error": f"Train {train} does not stop at {station} in our timetable."}), 404
     if day > today_ist() + timedelta(days=1):
         return jsonify({"error": "The detective needs live clues, so it works for today and tomorrow only."}), 400
-    if not os.getenv("GEMINI_API_KEY"):
-        return jsonify({"error": "GEMINI_API_KEY not configured."}), 500
-
-    def steps():
-        case, done = (train, station, day), []
-        try:
-            for step in solved_cases.get(case) or solve(*case, now_ist()):
-                done.append(step)
-                yield json.dumps(step) + "\n"
-            solved_cases[case] = done
-        except (requests.RequestException, KeyError, ValueError) as problem:
-            app.logger.warning("Detective stopped: %r", problem)
-            yield json.dumps({"error": "The AI service is busy or its free limit is used up. Please try again in a minute."}) + "\n"
-
-    return Response(steps(), mimetype="application/x-ndjson")
+    return stream(solve, train, station, day)
 
 
 @app.route("/predict_delay")

@@ -1,0 +1,175 @@
+import json
+import sys
+from datetime import date, datetime
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+import app as web
+import trip
+
+DAY, NOW = date(2026, 12, 27), datetime(2026, 12, 25, 9, 0)
+SHORT = {"12394": "17:30", "12310": "17:10", "13292": "13:10"}  # three trains from Delhi to Patna
+
+
+def found(number, leaves, minutes=780):
+    return {"train": {"number": number, "name": number}, "from": {"code": "NDLS", "name": "Delhi", "departure": leaves, "day": 1},
+            "to": {"code": "PNBE", "name": "Patna", "day": 2}, "duration": minutes}
+
+
+@pytest.fixture
+def team(monkeypatch):
+    """Replace the outside services and the AI. `team` holds what each of them will answer."""
+    answers = {
+        "trains": [found(number, leaves) for number, leaves in SHORT.items()], "notices": [], "late": {}, "seats": {}, "asked": [], "options": [],
+        "wish": {"summary": "", "arrive_by": "2026-12-28T10:00", "priority": "arrive on time", "travel_class": "any",
+                 "max_fare": 0, "lower_berth": False, "avoid_changes": False},
+        "critic": {"objection": "Fine.", "accept": True, "look_for": "nothing"}, "choose": lambda options: options[0],
+    }
+
+    def ask(role, text, form):
+        kind = form["required"][0]
+        if kind != "reason":
+            return answers["wish" if kind == "summary" else "critic"]
+        options = form["properties"]["choice"]["enum"]
+        answers["options"].append(options)
+        return {"choice": answers["choose"](options), "backup": options[-1], "reason": ""}
+
+    def trains_on(start, end, day):
+        answers["asked"].append(day)
+        return {"data": {"trains": answers["trains"]}}
+
+    def seats(train, start, end, travel_class, day):
+        kind, status = answers["seats"].get(train, ("AVAILABLE", "AVAILABLE-0012"))
+        return [{"date": day.isoformat(), "type": kind, "status": status}]
+
+    monkeypatch.setattr(trip, "ask", ask)
+    monkeypatch.setattr(trip, "trains_on", trains_on)
+    monkeypatch.setattr(trip, "railway_notices", lambda: answers["notices"])
+    monkeypatch.setattr(trip, "forecast", lambda train, station, day: dict(zip(("predicted_delay", "bad_day"), answers["late"].get(train, (10, 60)))))
+    monkeypatch.setattr(trip, "fares", lambda *a: [{"class": "3A", "totalFare": 1400}, {"class": "SL", "totalFare": 500}])
+    monkeypatch.setattr(trip, "seats", seats)
+    return answers
+
+
+def plan(words="exam at 10"):
+    return list(trip.plan("NDLS", "PNBE", DAY, words, NOW))
+
+
+def test_the_team_works_in_order(team):
+    steps = plan()
+    assert [s["agent"] for s in steps] == ["route", "listener", "risk", "comfort", "planner", "critic", "plan"]
+    assert steps[-1]["next"][0]["link"].startswith("https://www.irctc.co.in")
+
+
+def test_a_late_train_cannot_be_chosen(team):
+    team["late"] = {"12394": (200, 300)}  # planned 06:30, but the passenger must be there by 09:00
+    plan()
+    assert all("12394 on 27 Dec" not in options for options in team["options"])
+
+
+def test_a_risky_day_makes_the_team_look_a_day_earlier(team):
+    team["late"] = dict.fromkeys(SHORT, (100, 500))
+    plan()
+    assert team["asked"] == ["2026-12-27", "2026-12-26"]
+
+
+def test_a_risky_trip_comes_first_only_with_a_better_seat(team):
+    team["late"] = {"12394": (100, 400), "12310": (100, 500)}  # only 13292 is safe
+    plan()
+    assert team["options"][0] == ["13292 on 27 Dec"]
+    team["seats"] = {"13292": ("WAITLIST", "GNWL9/WL9")}
+    plan()
+    assert len(team["options"][-1]) == 3
+
+
+def test_cancelled_trains_are_left_out(team):
+    team["notices"] = [{"train": "12394", "day": "2026-12-27", "kind": "CANCELLED", "text": "Cancelled"}]
+    if (run := trip.timetabled({"train": "12394", "from": "NDLS", "leave": datetime(2026, 12, 27, 17, 30)})):
+        team["notices"][0]["day"] = run.start_day.isoformat()
+    plan()
+    assert "12394 on 27 Dec" not in team["options"][0]
+
+
+def test_the_budget_picks_a_cheaper_class_or_rules_the_trip_out(team):
+    team["wish"]["max_fare"] = 600
+    assert "SL: ₹500, AVAILABLE" in plan()[-1]["choice"]["cost"]
+    team["wish"]["max_fare"] = 100
+    assert any("over your limit" in p for p in plan()[-1]["choice"]["problems"])  # nothing fits, and the page says so
+
+
+def test_a_named_class_is_never_swapped(team):
+    team["wish"]["travel_class"] = "2A"  # the fare list has only 3A and SL
+    assert plan()[-1]["choice"]["cost"] == "2A: fare not known, AVAILABLE-0012."
+
+
+def refuse(status):
+    reply = trip.requests.Response()
+    reply.status_code = status
+    raise trip.requests.HTTPError(response=reply)
+
+
+def test_a_train_the_seat_service_rejects_cannot_be_chosen(team, monkeypatch):
+    monkeypatch.setattr(trip, "fares", lambda train, *_: [{"class": "3A", "totalFare": 1400}] if train == "12394" else refuse(400))
+    plan()
+    assert team["options"][0] == ["12394 on 27 Dec"]
+
+
+def test_a_busy_seat_service_rules_nothing_out(team, monkeypatch):
+    monkeypatch.setattr(trip, "fares", lambda train, *_: refuse(429))
+    assert "Try again in a minute" in plan()[-1]["choice"]["problems"][0]
+    assert len(team["options"][0]) == 3
+
+
+def test_the_code_decides_what_night_means(team):
+    team["trains"] = [found("12394", "10:00")]
+    assert "It arrives at night (23:00)" in plan()[-1]["choice"]["arrival"]
+    team["trains"] = [found("12394", "17:38")]
+    assert "night" not in plan()[-1]["choice"]["arrival"]  # 06:38
+
+
+def test_the_waiting_list_is_explained(team):
+    team["seats"] = dict.fromkeys(SHORT, ("WAITLIST", "GNWL84/WL 36"))
+    result = plan()[-1]
+    assert "(waitlist 36)" in result["choice"]["problems"][0]
+    assert "Tatkal" in result["next"][1]["text"]
+
+
+def test_the_critic_can_send_the_route_agent_out_again(team, monkeypatch):
+    monkeypatch.setitem(trip.SEARCHES, "nearby stations", lambda *a: trip.direct(*a) and [])
+    team["critic"] = {"objection": "Too tight.", "accept": False, "look_for": "nearby stations"}
+    assert [s["agent"] for s in plan()][-3:] == ["critic", "route", "plan"]
+    assert len(team["options"]) == 2  # the planner decided again
+
+
+def test_without_direct_trains_it_tries_a_change(team, monkeypatch):
+    monkeypatch.setitem(trip.SEARCHES, "nearby stations", lambda *a: [])
+    legs = [{"train": {"number": n, "name": n}, "from": {"code": a, "name": a, "departure": at, "date": "2026-12-27"},
+             "to": {"code": b, "name": b}, "durationMinutes": 300} for n, a, b, at in (("1", "NDLS", "CNB", "06:00"), ("2", "CNB", "PNBE", "13:00"))]
+    monkeypatch.setattr(trip, "connections", lambda *a: [{"legs": legs, "transfers": [{"connectionProbability": 91}]}])
+    team["trains"] = []
+    choice = plan()[-1]["choice"]
+    assert [leg["train"] for leg in choice["legs"]] == ["1", "2"]
+    assert "Daytime wait at CNB from 11:00 to 13:00 (2 hours)" in choice["arrival"]
+    legs[1]["from"].update(departure="01:00", date="2026-12-28")
+    assert "night wait at CNB from 11:00 to 01:00 (14 hours)" in plan()[-1]["choice"]["problems"]
+
+
+def test_no_words_need_no_listener(team, monkeypatch):
+    team["wish"] = None  # asking the Listener would now fail
+    assert plan("")[1]["text"].startswith("You named no special needs. No time limit.")
+
+
+def test_wrong_details_never_reach_the_team(team):
+    get = web.app.test_client().get
+    assert get("/api/trip?from=NDLS&to=").status_code == 400
+    assert get("/api/trip?from=NDLS&to=PNBE&date=2020-01-01").status_code == 400
+
+
+def test_the_page_receives_every_step(team, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(web, "now_ist", lambda: NOW)
+    monkeypatch.setattr(web, "today_ist", lambda: NOW.date())
+    lines = web.app.test_client().get("/api/trip?from=NDLS&to=PNBE&date=2026-12-27&need=x").text.splitlines()
+    assert json.loads(lines[-1])["agent"] == "plan"

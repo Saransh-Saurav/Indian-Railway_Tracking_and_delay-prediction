@@ -113,9 +113,22 @@ def test_wrong_details_never_reach_the_services(api, url):
 
 def test_seat_request_uses_the_date_style_of_the_service(monkeypatch):
     asked = {}
-    monkeypatch.setattr(web, "irctc_get", lambda path, **details: asked.update(details, path=path) or {"availability": []})
+    monkeypatch.setattr("sources.irctc_get", lambda path, **details: asked.update(details, path=path) or {"availability": []})
     assert get("/api/seats?train=12301&from=hwh&to=NDLS&class=3a&date=2099-01-31").json == []
     assert asked == {"path": "/trains/12301/availability", "from": "HWH", "to": "NDLS", "class": "3A", "date": "31-01-2099"}
+
+
+def test_an_incomplete_ai_answer_is_not_remembered(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    runs = []
+    for text, times in (("This could not be checked.", 2), ("All fine.", 1)):
+        def team(now, text=text):
+            runs.append(text)
+            yield {"text": text}
+        with web.app.app_context():
+            for _ in range(2):
+                list(web.stream(team).response)
+        assert runs.count(text) == times
 
 
 def test_notices_are_shortened(monkeypatch):

@@ -40,6 +40,13 @@
             </svg>
             Train Search
           </button>
+          <button class="tab-btn" onclick="switchTab('plan')">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 21s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z" />
+              <circle cx="12" cy="9" r="2.5" />
+            </svg>
+            AI Planner
+          </button>
           <button class="tab-btn" onclick="switchTab('live')">
             <svg viewBox="0 0 24 24">
               <circle cx="12" cy="12" r="10" />
@@ -125,6 +132,38 @@
               Search Trains
             </button>
             <div id="train-result"></div>
+          </div>
+        </div>
+
+        <!-- AI PLANNER TAB -->
+        <div id="tab-plan" class="tab-content">
+          <div class="card">
+            <p class="intro">Which train should you take? A team of AI agents checks times, delays, seats and fares, then argues about the best choice for you.</p>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="planFromInput">From Station</label>
+                <input type="text" id="planFromInput" placeholder="e.g. New Delhi" autocomplete="off" />
+                <div class="autocomplete-list" id="planFromList" style="display:none;"></div>
+                <input type="hidden" id="planFromCode" />
+              </div>
+              <div class="form-group">
+                <label for="planToInput">To Station</label>
+                <input type="text" id="planToInput" placeholder="e.g. Patna" autocomplete="off" />
+                <div class="autocomplete-list" id="planToList" style="display:none;"></div>
+                <input type="hidden" id="planToCode" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="planDate">Travel Date</label>
+              <input type="date" id="planDate" />
+            </div>
+            <div class="form-group">
+              <label for="planNeed">What matters to you? (any language)</label>
+              <textarea id="planNeed" rows="2" maxlength="300" placeholder="e.g. Exam on Monday at 10 am, travelling with my old mother, at most ₹2000 each"></textarea>
+            </div>
+            <button class="btn" id="planBtn" onclick="planTrip()">🧭 Plan my trip</button>
+            <div id="plan-result"></div>
+            <p class="intro">What you write is sent to Google's AI, so leave out names and PNR numbers. AI answers can be wrong.</p>
           </div>
         </div>
 
@@ -310,7 +349,9 @@
   <script src="{{ url_for('static', filename='js/berths.js') }}"></script>
   <script src="{{ url_for('static', filename='js/live.js') }}"></script>
   <script src="{{ url_for('static', filename='js/station.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/team.js') }}"></script>
   <script src="{{ url_for('static', filename='js/detective.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/trip.js') }}"></script>
   <script src="{{ url_for('static', filename='js/delay.js') }}"></script>
   <script src="{{ url_for('static', filename='js/recent.js') }}"></script>
   <script src="{{ url_for('static', filename='js/autocomplete.js') }}"></script>

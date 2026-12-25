@@ -36,6 +36,11 @@ A full-featured Indian Railway tracking web app with **PNR status checking**, **
 - Finds the train that brings your train's coaches, even when the app still says "on time"
 - A Skeptic agent argues against the theory, and code stops the AI from inventing numbers
 
+### 🧭 AI Planner
+- Say what matters in your own words ("exam at 10 am, old mother, under ₹2000") and a team of AI agents picks a train and a backup
+- Judges arrival with the ML forecast, checks seats and fares, and looks a day earlier when nothing is safe
+- A Critic agent attacks the plan, and code removes every trip that breaks your rules before the AI can choose it
+
 ### 🔔 Sign In and Email Alerts
 - Sign in with Google; the app never sees a password
 - Emails when a train is late, changes by 15 minutes or more, is cancelled, or is about to arrive
@@ -89,6 +94,7 @@ Average error on 300,000 records from January and February 2026, using only earl
 ├── alerts.py            # Watches trains and sends the emails
 ├── database.py          # The SQLite file with users and alerts
 ├── detective.py         # AI agent team that investigates delays
+├── trip.py              # AI agent team that plans a trip
 ├── rakes.py             # Which train brings another train's coaches
 ├── build_rakes.py       # Finds those coach links in past delays
 ├── sources.py           # Outside services

@@ -1,9 +1,12 @@
 """The outside services this app asks for live data."""
 import os
+from datetime import date, timedelta
 from threading import Lock
 
 import requests
 from cachetools import TTLCache, cached
+
+from delays import forecast
 
 
 def fetch(url, **options):
@@ -21,6 +24,28 @@ def rail_get(endpoint):
 def irctc_get(endpoint, **params):
     """irctc.dev, an unofficial service: 10 requests a minute."""
     return fetch(f"https://api.irctc.dev/api/v1{endpoint}", params=params, headers={"x-api-key": os.getenv("IRCTC_DEV_KEY")})
+
+
+# Repeated requests are answered from memory, which saves the monthly API quota
+@cached(TTLCache(maxsize=500, ttl=6 * 3600), lock=Lock())
+def trains_on(start, end, day):
+    """Direct trains, each with the delay we expect when it arrives."""
+    reply = rail_get(f"/trains/between/{start}/{end}?date={day}")
+    for t in reply["data"]["trains"]:
+        arrival = date.fromisoformat(day) + timedelta(days=t["to"]["day"] - t["from"]["day"])
+        t["forecast"] = forecast(t["train"]["number"], t["to"]["code"], arrival)
+    return reply
+
+
+@cached(TTLCache(maxsize=2000, ttl=86400), lock=Lock())
+def fares(train, start, end):
+    return irctc_get(f"/trains/{train}/fare", **{"from": start, "to": end, "class": "all"})["fares"]
+
+
+@cached(TTLCache(maxsize=2000, ttl=600), lock=Lock())
+def seats(train, start, end, travel_class, day):
+    """Seats on this day and the next days the train runs."""
+    return irctc_get(f"/trains/{train}/availability", **{"from": start, "to": end, "class": travel_class}, date=f"{day:%d-%m-%Y}")["availability"]
 
 
 @cached(TTLCache(maxsize=1, ttl=1800), lock=Lock())

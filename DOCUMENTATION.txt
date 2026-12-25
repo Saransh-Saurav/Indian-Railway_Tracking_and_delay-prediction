@@ -406,7 +406,52 @@ Files: detective.py (the team), rakes.py and build_rakes.py (coach links),
 sources.py (outside services), static/js/detective.js, data/rakes.json
 
 
-11. SIGNING IN AND EMAIL ALERTS
+11. AI PLANNER
+
+The AI Detective answers "what is wrong with my train?". The AI Planner answers
+"which train should I take?". Choose two stations and a date, and write what matters
+in any language, for example: "Exam on Monday at 10 am, travelling with my old
+mother, at most 2000 rupees each". Leaving the text empty also works.
+
+The team:
+
+   Listener         turns the passenger's words into a time limit, class, budget and
+                    other needs, and shows how it understood them (AI)
+   Route agent      finds direct trains and leaves out cancelled ones. It can also
+                    look a day earlier, at nearby stations, or for a change of train
+   Risk agent       uses the machine-learning forecast to judge the arrival
+   Comfort agent    checks the fare and seats of a suitable class
+   Planner          chooses a trip and a backup (AI)
+   Critic           attacks the choice, and can send the Route agent out again (AI)
+   Help agent       lists what to do next: booking, waiting list, food stations
+
+One plan uses 2 to 4 AI requests.
+
+How the time limit works. One hour is kept for getting from the train to the exam or
+meeting. A trip is "safe" when even a bad day (the worst 1 run in 10) arrives in
+time, "risky" when only the expected delay does, and "too late" otherwise. When no
+trip is safe, the team always looks at the day before as well.
+
+Limits on the AI. The Planner can choose only from a list made by ordinary code.
+Trips that arrive too late, cost too much, have no booking left or are unknown to
+the seat service are taken off the list. A risky trip cannot be the first choice when
+a safe one has an equally good seat. Code also works out waiting times and what
+counts as night (23:00 to 05:00). The AI's sentences can still be wrong, so the plan
+always shows the facts below them. If nothing fits, the page still shows the best trip, with its problems.
+
+Limits of the feature. The free seat service allows 10 requests a minute and each
+train needs 2, so only the best 3 trains are checked, plus up to 2 for each extra
+search. A second plan within a minute may say that seats could not be checked. The
+Planner does not book tickets.
+
+The buttons in the plan fill in the Email Alerts form or start the AI Detective. The
+expected delay on arrival is also shown for each train in the normal train search.
+
+Files: trip.py (the team), static/js/trip.js, static/js/team.js (shared with the
+AI Detective)
+
+
+12. SIGNING IN AND EMAIL ALERTS
 
 Visitors can use everything else without an account. Signing in with Google adds
 email alerts: choose a train, your station and the day.
@@ -449,7 +494,7 @@ an outside scheduler.
 Files: accounts.py, alerts.py, database.py, static/js/alerts.js, app.db
 
 
-12. WHAT HAPPENS WHEN SOMETHING GOES WRONG
+13. WHAT HAPPENS WHEN SOMETHING GOES WRONG
 
 Errors are explained in plain language in the place where the result would have
 been:
@@ -467,7 +512,7 @@ If live information is unavailable, the delay tab uses its forecast instead of
 showing an error.
 
 
-13. SAVING API REQUESTS
+14. SAVING API REQUESTS
 
 Live railway information comes from a service whose free plan allows 500 requests
 a month, so the application avoids asking for the same thing twice:
@@ -477,8 +522,9 @@ a month, so the application avoids asking for the same thing twice:
    - The answer to a train search is remembered for 6 hours.
    - A live status is remembered for 60 seconds, and a finished run for a day.
    - A nearby-station row makes a request only when it is opened.
-   - An AI investigation is remembered for 10 minutes, and the list of official
-     notices for 30 minutes.
+   - An AI investigation or plan is remembered for 10 minutes, unless part of it
+     could not be checked. Seats are remembered for 10 minutes, fares for a day and
+     the list of official notices for 30 minutes.
    - Moving trains on the map are worked out from stored files. Only the "Live
      position" button makes a request.
 
@@ -486,10 +532,11 @@ Failed requests are not remembered, so a temporary fault does not linger.
 Remembered answers are kept in the server's memory and are lost when it restarts.
 
 
-14. PRIVACY AND SECURITY
+15. PRIVACY AND SECURITY
 
-   - The AI receives only the train, station, times and facts about trains. PNR
-     numbers and personal details are never sent to it.
+   - The AI receives the train, station, times, facts about trains, and the words
+     typed into the AI Planner. The page asks people to leave out names and PNR
+     numbers there. Nothing else personal is sent to it.
    - The secret API keys stay on the server and are never sent to the browser.
      They are kept in a file named .env, which is excluded from version control.
    - Only people who sign in are stored: their name, email address, Google
@@ -502,7 +549,7 @@ Remembered answers are kept in the server's memory and are lost when it restarts
      so it cannot run code in the visitor's browser.
 
 
-15. WHERE THE DATA COMES FROM
+16. WHERE THE DATA COMES FROM
 
    RailRadar API            train searches and live running status
    RapidAPI PNR service     PNR status
@@ -519,7 +566,7 @@ about 13 MB. The build_data.py program repeats this step when newer data is
 needed, and train_delay_model.py then retrains the model.
 
 
-16. HOW THE PARTS FIT TOGETHER
+17. HOW THE PARTS FIT TOGETHER
 
    Browser            the page, styles, and one script for each tab
       |
@@ -527,9 +574,9 @@ needed, and train_delay_model.py then retrains the model.
       |
       +-- stored files      suggestions, nearby stations, forecasts
       +-- RailRadar         train search, live status, official notices
-      +-- irctc.dev         vacant berths, station boards and live trains for the AI
+      +-- irctc.dev         berths, seats, fares, station boards and live trains for the AI
       +-- Open-Meteo        visibility on the route, for the AI
-      +-- Google Gemini     the Chief and Skeptic agents
+      +-- Google Gemini     the Chief, Skeptic, Listener, Planner and Critic agents
       +-- PNR service       PNR status
 
 The browser talks only to the application's own server, which contacts the
@@ -550,9 +597,9 @@ in the running application. An earlier version prepared them in two places that
 had drifted apart, which made its forecasts unreliable.
 
 
-17. TESTING
+18. TESTING
 
-The project has 76 automated checks. They confirm, among other things, that:
+The project has 93 automated checks. They confirm, among other things, that:
 
    - common searches and old station names find the right place
    - every station code in the city groups is real
@@ -571,7 +618,7 @@ The checks use a stand-in for the outside services, so they are free to run and
 work without an internet connection.
 
 
-18. KNOWN LIMITS
+19. KNOWN LIMITS
 
    - Trips with a change cover at most two changes.
    - Tickets cannot be booked, and seat numbers are unofficial.
@@ -584,7 +631,7 @@ work without an internet connection.
      Check official sources before travelling.
 
 
-19. WORDS USED IN THIS DOCUMENT
+20. WORDS USED IN THIS DOCUMENT
 
    API          A way for one program to ask another for information.
    IRCTC        The company that sells Indian railway tickets online.

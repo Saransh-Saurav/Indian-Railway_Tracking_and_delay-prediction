@@ -18,7 +18,7 @@ async function findNotices(day) {
   };
 }
 
-function trainCard({ train, from, to, duration }, day, noticeFor) {
+function trainCard({ train, from, to, duration, forecast }, day, noticeFor) {
   const notice = noticeFor(train.number, from.day);
   const days = (train.runDays || []).map(d => d[0].toUpperCase() + d.slice(1)).join(' · ');
   return `
@@ -40,6 +40,7 @@ function trainCard({ train, from, to, duration }, day, noticeFor) {
         <span class="tc-time">${to.arrival || '—'}</span>
       </div>
       <div class="tc-days">${days}</div>
+      ${forecast ? `<p class="tc-delay">Expected ${forecast.predicted_delay} min late on arrival · ${forecast.late_chance}% of runs are over 30 min late</p>` : ''}
       ${notice ? `<p class="late">${notice.text}</p>` : ''}
       <button class="tc-live" onclick="showTrainInfo('${train.number}')">● Live Status</button>
       <button class="tc-live" onclick="showFares(this, '${train.number}', '${from.code}', '${to.code}', '${day}')">₹ Seats & fares</button>

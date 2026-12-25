@@ -1,0 +1,51 @@
+// Trip Planner tab: which train should I take?
+const tripLegs = trip => trip.legs.map(leg => `
+  <div class="plan-leg"><b>${leg.train} ${leg.name}</b><br>${leg.leave} · ${leg.from_name}<br>${leg.arrive} · ${leg.to_name}</div>`).join('');
+
+const tripDetails = trip => `${tripLegs(trip)}<p>${trip.arrival}<br>${trip.cost}</p>
+  ${trip.problems.length ? `<ul class="watch-out">${trip.problems.map(p => `<li>${p}</li>`).join('')}</ul>` : ''}`;
+
+function planCard({ choice, backup, reason, next }) {
+  const first = choice.legs[0];
+  const details = `'${first.train}', '${first.from}', '${choice.day}'`;
+  return `
+    <div class="verdict">
+      <small>YOUR PLAN</small>
+      <strong>${choice.legs.map(leg => leg.train).join(' + ')}</strong>
+      <p>${reason}</p>
+      ${tripDetails(choice)}
+      <div class="plan-actions">
+        <button onclick="alertFor(${details})">🔔 Email me about this train</button>
+        ${choice.day <= $('detectiveDate').max ? `<button onclick="investigate(${details})">🕵️ Will it leave on time?</button>` : ''}
+      </div>
+      <b>What to do next</b>
+      <ul>${next.map(n => `<li>${n.link ? `<a href="${n.link}" target="_blank" rel="noopener">${n.text}</a>` : n.text}</li>`).join('')}</ul>
+      ${backup ? `<details><summary>Backup: ${backup.legs.map(leg => leg.train).join(' + ')}</summary>${tripDetails(backup)}</details>` : ''}
+      <small>Seats, fares and times are unofficial. Check IRCTC before you pay.</small>
+    </div>`;
+}
+
+async function planTrip() {
+  const result = $('plan-result');
+  const [from, to] = [$('planFromCode').value, $('planToCode').value];
+  if (!from || !to) { result.innerHTML = errBox('Missing station', 'Please pick both stations from the list.'); return; }
+  const need = encodeURIComponent($('planNeed').value);
+  await runTeam($('planBtn'), result, `/api/trip?from=${from}&to=${to}&date=${$('planDate').value}&need=${need}`, { plan: planCard });
+}
+
+// The plan's buttons fill in the other forms
+async function alertFor(train, station, day) {
+  $('alertTrainInput').value = train;
+  $('alertDate').value = day;
+  document.querySelector('.alerts-card').scrollIntoView({ behavior: 'smooth' });
+  await loadAlertStops({ code: train }).catch(() => {}); // a new train may be missing from our timetable
+  $('alertStation').value = station;
+}
+
+function investigate(train, station, day) {
+  switchTab('detective');
+  $('detectiveTrainInput').value = train;
+  $('detectiveStationInput').value = $('detectiveStationCode').value = station;
+  $('detectiveDate').value = day;
+  startCase();
+}

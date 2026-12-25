@@ -28,7 +28,7 @@ def delay_status(minutes):
 
 def forecast(train_no, station, day):
     """The model's prediction for this date, or None without enough history."""
-    number, *history = STOPS[train_no][station]
+    number, *history = STOPS.get(train_no, {}).get(station, [0])
     if not history:
         return None
     predicted = MODEL.predict([features(number, len(STOPS[train_no]), history, day)])[0]

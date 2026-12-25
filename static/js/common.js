@@ -41,7 +41,7 @@ async function run(button, result, label, task) {
 }
 
 function switchTab(tab) {
-  const tabs = ['pnr', 'trains', 'live', 'station', 'notices', 'delay', 'detective'];
+  const tabs = ['pnr', 'trains', 'plan', 'live', 'station', 'notices', 'delay', 'detective'];
   document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', tabs[i] === tab));
   tabs.forEach(t => $('tab-' + t).classList.toggle('active', t === tab));
   if (tab === 'notices') showNotices();
