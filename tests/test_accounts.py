@@ -1,8 +1,8 @@
-import sqlite3
+import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -15,39 +15,30 @@ import database
 NOW = datetime(2026, 12, 25, 6, 0)  # 12566 is planned to leave NDLS at 12:45
 
 
-def fake_turso():
-    """Answers web requests in the format of Turso, from a database in memory."""
-    link = sqlite3.connect(":memory:", isolation_level=None)
-
-    def cell(value):
-        return {"type": "null"} if value is None else {"type": "integer", "value": str(value)} if isinstance(value, int) else {"type": "text", "value": value}
-
-    def post(url, json, headers, timeout):
-        assert url == "https://test.turso.io/v2/pipeline" and headers == {"Authorization": "Bearer token"}
-        results = []
-        for step in json["requests"][:-1]:
-            values = [int(a["value"]) if a["type"] == "integer" else a.get("value") for a in step["stmt"].get("args", [])]
-            try:
-                done = link.execute(step["stmt"]["sql"], values)
-                rows = [[cell(v) for v in row] for row in done.fetchall()]
-                results.append({"type": "ok", "response": {"result": {
-                    "cols": [{"name": c[0]} for c in done.description or []], "rows": rows, "affected_row_count": max(done.rowcount, 0)}}})
-            except sqlite3.Error as problem:
-                results.append({"type": "error", "error": {"message": str(problem)}})
-        return SimpleNamespace(raise_for_status=lambda: None, json=lambda: {"results": results})
-    return post
-
-
-@pytest.fixture(autouse=True, params=["file", "online"])
-def private_copy(request, monkeypatch, tmp_path):
-    """An empty database of both kinds, no real emails, and a fixed time."""
+@pytest.fixture(params=["file", "online"])
+def empty_database(request, monkeypatch, tmp_path):
+    """Both kinds. The online one needs the address of any PostgreSQL server in TEST_POSTGRES_URL."""
     monkeypatch.setenv("DATABASE_FILE", str(tmp_path / "test.db"))
-    monkeypatch.delenv("TURSO_DATABASE_URL", raising=False)
-    if request.param == "online":
-        monkeypatch.setenv("TURSO_DATABASE_URL", "libsql://test.turso.io")
-        monkeypatch.setenv("TURSO_AUTH_TOKEN", "token")
-        monkeypatch.setattr(database, "requests", SimpleNamespace(post=fake_turso()))
-        database.turso.cache_clear()
+    monkeypatch.delenv("POSTGRES_URL", raising=False)
+    if request.param == "file":
+        yield
+        return
+    if not os.getenv("TEST_POSTGRES_URL"):
+        pytest.skip("TEST_POSTGRES_URL is not set")
+    monkeypatch.setenv("POSTGRES_URL", os.environ["TEST_POSTGRES_URL"] + "?supa=ignored")
+    monkeypatch.setenv("PGSSLMODE", "prefer")
+    with database.connect() as link:
+        link.execute("DROP SCHEMA IF EXISTS railway_test CASCADE; CREATE SCHEMA railway_test")  # a separate corner, so real tables are never touched
+    monkeypatch.setenv("PGOPTIONS", "-c search_path=railway_test")
+    database.make_tables.cache_clear()
+    yield
+    with database.connect() as link:
+        link.execute("DROP SCHEMA railway_test CASCADE")
+
+
+@pytest.fixture(autouse=True)
+def private_copy(empty_database, monkeypatch):
+    """An empty database, no real emails, and a fixed time."""
     monkeypatch.setitem(web.app.config, "SECRET_KEY", "test")
     monkeypatch.setitem(web.app.config, "SESSION_COOKIE_SECURE", False)
     monkeypatch.setattr(accounts, "now_in_india", lambda: NOW)
@@ -172,6 +163,24 @@ def test_google_returns_to_a_safe_address(monkeypatch):
     monkeypatch.setattr(accounts.oauth.google, "authorize_redirect", lambda address: address)
     assert visitor().get("/login", base_url="http://localhost:5000").text == "http://localhost:5000/auth/callback"
     assert visitor().get("/login", base_url="http://site.vercel.app").text == "https://site.vercel.app/auth/callback"
-    monkeypatch.setenv("VERCEL", "1")
-    monkeypatch.delenv("TURSO_DATABASE_URL", raising=False)
-    assert visitor().get("/login").location == "/?login=not-ready"
+    with monkeypatch.context() as online:
+        online.setenv("VERCEL", "1")
+        online.delenv("POSTGRES_URL", raising=False)
+        assert visitor().get("/login").location == "/?login=not-ready"
+
+
+def test_two_visits_at_once_share_the_alerts(empty_database, monkeypatch):
+    seen = []
+    monkeypatch.setattr(alerts, "check", lambda alert, now: seen.append(alert["id"]))
+    add(visitor("asha"))
+    with ThreadPoolExecutor() as pool:
+        list(pool.map(alerts.check_all, [NOW.replace(hour=7)] * 4))
+    assert len(seen) == 1
+
+
+def test_supabase_does_not_show_the_tables_to_the_public():
+    visitor("asha")
+    if os.getenv("POSTGRES_URL"):
+        with database.connect() as link:
+            closed = link.execute("SELECT relname FROM pg_class WHERE relrowsecurity AND relnamespace = 'railway_test'::regnamespace").fetchall()
+        assert {table["relname"] for table in closed} == {"users", "alerts", "events"}

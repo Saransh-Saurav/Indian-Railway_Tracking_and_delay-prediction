@@ -99,8 +99,8 @@ def check(alert, now):
         remember(alert, now, "news", f"{headline[0].upper()}{headline[1:]}. {reason}")
     with database() as db:
         db.execute("UPDATE alerts SET next_check = ?, told_cancelled = ?, told_soon = ?, told_delay = ? WHERE id = ?", [
-            (now + timedelta(minutes=30 if minutes_left > 180 else 10)).isoformat(), cancelled,
-            alert["told_soon"] or minutes_left <= 45, delay if headline else alert["told_delay"], alert["id"]])
+            (now + timedelta(minutes=30 if minutes_left > 180 else 10)).isoformat(), int(cancelled),
+            int(alert["told_soon"] or minutes_left <= 45), delay if headline else alert["told_delay"], alert["id"]])
         already = [event["kind"] for event in db.execute("SELECT kind FROM events WHERE alert_id = ?", [alert["id"]])]
     advice = headline and advise(alert, case, delay, cancelled, already, now)
     if advice:
@@ -114,9 +114,9 @@ def check_all(now):
     with database() as db:
         # Moved forward first, so no alert is checked twice at once, and a problem with one cannot repeat every minute.
         # Three at a time, because online a visit may last only 5 minutes
-        due = db.execute("UPDATE alerts SET next_check = ? WHERE id IN (SELECT id FROM alerts WHERE next_check <= ? ORDER BY next_check LIMIT 3) "
+        due = db.execute("UPDATE alerts SET next_check = ? WHERE id IN (SELECT id FROM alerts WHERE next_check <= ? ORDER BY next_check LIMIT 3) AND next_check <= ? "
                          "RETURNING *, (SELECT email FROM users WHERE users.id = user_id) AS email",
-                         [(now + timedelta(minutes=10)).isoformat(), now.isoformat()]).fetchall()
+                         [(now + timedelta(minutes=10)).isoformat(), now.isoformat(), now.isoformat()]).fetchall()
     for alert in due:
         try:
             check(alert, now)

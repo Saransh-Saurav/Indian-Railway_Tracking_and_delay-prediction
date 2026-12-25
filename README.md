@@ -197,6 +197,8 @@ python train_delay_model.py
 python -m pytest
 ```
 
+The account tests also run on PostgreSQL when `TEST_POSTGRES_URL` holds the address of a test server.
+
 ---
 
 ## 🌐 Deployment on Vercel
@@ -212,7 +214,7 @@ python -m pytest
 
 For sign-in and email alerts, also:
 
-1. Create a free database on [Turso](https://turso.tech) and add `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`
+1. Install [Supabase](https://vercel.com/marketplace/supabase) from the Vercel Marketplace and connect it to the project, which adds `POSTGRES_URL` by itself
 2. Add `SECRET_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `MAIL_ADDRESS`, `MAIL_PASSWORD` and a long random `CRON_SECRET`
 3. In the Google Cloud console, allow `https://your-site.vercel.app/auth/callback`
 4. On [cron-job.org](https://cron-job.org), open `https://your-site.vercel.app/api/check-alerts` every 5 minutes with the header `Authorization: Bearer <CRON_SECRET>`

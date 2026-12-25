@@ -38,7 +38,7 @@ def add_accounts(app):
 def login_ready():
     needed = ["SECRET_KEY", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]
     if os.getenv("VERCEL"):  # it cannot save files, so the users need the online database
-        needed.append("TURSO_DATABASE_URL")
+        needed.append("POSTGRES_URL")
     return all(os.getenv(name) for name in needed)
 
 
@@ -138,7 +138,7 @@ def add_alert():
         if count >= MAX_ALERTS:
             return jsonify({"error": f"You can have {MAX_ALERTS} alerts. Please delete one first."}), 400
         db.execute("INSERT INTO alerts (user_id, train, station, day, next_check, destination, be_there_by) VALUES (?, ?, ?, ?, ?, ?, ?) "
-                   "ON CONFLICT DO UPDATE SET destination = excluded.destination, be_there_by = excluded.be_there_by",
+                   "ON CONFLICT (user_id, train, station, day) DO UPDATE SET destination = excluded.destination, be_there_by = excluded.be_there_by",
                    [session["user_id"], train, station, day.isoformat(), check.isoformat(), destination or None, limit])
     return jsonify({"first_email": check.isoformat()}), 201
 

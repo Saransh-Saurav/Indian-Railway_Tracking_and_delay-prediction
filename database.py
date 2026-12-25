@@ -1,11 +1,9 @@
-"""The users and their alerts: in one SQLite file, or online in Turso, which is SQLite reached over the web."""
+"""The users and their alerts: in one SQLite file on your computer, or online in PostgreSQL (Supabase)."""
 import os
 import sqlite3
 from contextlib import contextmanager
 from functools import cache
 from pathlib import Path
-
-import requests
 
 TABLES = """
 CREATE TABLE IF NOT EXISTS users (
@@ -21,59 +19,43 @@ CREATE TABLE IF NOT EXISTS events (
 """
 
 
-class Rows(list):
-    """The answer of Turso, used like the answer of sqlite3."""
-    def __init__(self, result):
-        names = [column["name"] for column in result["cols"]]
-        super().__init__(dict(zip(names, map(from_turso, row))) for row in result["rows"])
-        self.rowcount = result["affected_row_count"]
+class Postgres:
+    """Lets the queries of this project, written for SQLite, run on PostgreSQL."""
+    def __init__(self, link):
+        self.link = link
 
-    def fetchall(self):
-        return self
-
-    def fetchone(self):
-        return self[0] if self else None
-
-
-def from_turso(cell):
-    return int(cell["value"]) if cell["type"] == "integer" else cell.get("value")  # numbers travel as text
-
-
-def to_turso(value):
-    if value is None:
-        return {"type": "null"}
-    return {"type": "integer", "value": str(int(value))} if isinstance(value, int) else {"type": "text", "value": value}
-
-
-class Turso:
-    """Every query is one web request, and is saved at once."""
     def execute(self, sql, values=()):
-        steps = [{"sql": "PRAGMA foreign_keys = ON"}, {"sql": sql, "args": [to_turso(v) for v in values]}]
-        reply = requests.post(
-            os.environ["TURSO_DATABASE_URL"].replace("libsql://", "https://") + "/v2/pipeline", timeout=15,
-            headers={"Authorization": f"Bearer {os.getenv('TURSO_AUTH_TOKEN')}"},
-            json={"requests": [{"type": "execute", "stmt": step} for step in steps] + [{"type": "close"}]})
-        reply.raise_for_status()
-        answer = reply.json()["results"][1]
-        if answer["type"] == "error":
-            raise sqlite3.DatabaseError(answer["error"]["message"])
-        return Rows(answer["response"]["result"])
+        return self.link.execute(sql.replace("?", "%s"), values)
+
+
+def connect():
+    import psycopg  # needed only online
+    from psycopg.rows import dict_row
+    address = os.environ["POSTGRES_URL"].split("?")[0]  # the rest is for other programs
+    # Supabase shares its connections between visitors, so it cannot remember "prepared" queries
+    return psycopg.connect(address, sslmode=os.getenv("PGSSLMODE", "require"), connect_timeout=15, prepare_threshold=None, row_factory=dict_row)
 
 
 @cache
-def turso():
-    """Makes the tables on first use."""
-    link = Turso()
-    for table in TABLES.split(";")[:-1]:
-        link.execute(table)
-    return link
+def make_tables():
+    """Once per start of the server."""
+    with connect() as link:
+        link.execute("SELECT pg_advisory_xact_lock(1)")  # two servers starting together take turns
+        if link.execute("SELECT to_regclass('events') AS found").fetchone()["found"]:
+            return
+        link.execute(TABLES.replace("id INTEGER PRIMARY KEY", "id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY"))
+        link.execute("ALTER TABLE events ADD COLUMN rowid INTEGER GENERATED ALWAYS AS IDENTITY")  # SQLite has this by itself
+        for table in ("users", "alerts", "events"):
+            link.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")  # closes Supabase's public web address for the table
 
 
 @contextmanager
 def database():
-    """The file saves the changes at the end, or undoes all of them if something fails."""
-    if os.getenv("TURSO_DATABASE_URL"):
-        yield turso()
+    """Saves the changes at the end, or undoes all of them if something fails."""
+    if os.getenv("POSTGRES_URL"):
+        make_tables()
+        with connect() as link:
+            yield Postgres(link)
         return
     link = sqlite3.connect(os.getenv("DATABASE_FILE") or Path(__file__).parent / "app.db")
     link.row_factory = sqlite3.Row

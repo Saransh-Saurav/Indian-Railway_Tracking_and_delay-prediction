@@ -597,7 +597,7 @@ Remembered answers are kept in the server's memory and are lost when it restarts
    - The secret API keys stay on the server and are never sent to the browser.
      They are kept in a file named .env, which is excluded from version control.
    - Only people who sign in are stored: their name, email address, Google
-     account number and journeys. Online they are kept by Turso, a database service.
+     account number and journeys. Online they are kept by Supabase, a database service.
      Emails are sent through Gmail.
    - PNR numbers are passed to an outside PNR service to get the answer. The
      application does not store them on its server.
@@ -695,14 +695,17 @@ shares the same monthly allowance of requests.
 Vercel starts the program when somebody visits and stops it afterwards, and it cannot
 save files. Signing in and email alerts therefore need two helpers:
 
-   Turso           an online database for the users and their alerts. It understands
-                   the same commands as the file app.db
+   Supabase        an online PostgreSQL database for the users and their alerts. The
+                   program makes its tables there by itself, and closes them to
+                   everybody except this website
    cron-job.org    a timer that opens /api/check-alerts every 5 minutes. Each visit
                    checks up to three alerts that are due. The timer sends a secret
                    word, so nobody else can start a check
 
 They need these extra settings: SECRET_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
-MAIL_ADDRESS, MAIL_PASSWORD, TURSO_DATABASE_URL, TURSO_AUTH_TOKEN and CRON_SECRET.
+MAIL_ADDRESS, MAIL_PASSWORD, CRON_SECRET and POSTGRES_URL. The last one, the address of
+the database, is added by Supabase when it is connected to the project in Vercel. On
+your own computer it stays empty, and the file app.db is used.
 The address of the website, followed by /auth/callback, must also be allowed in the
 Google Cloud console. Alerts made online and on your own computer are separate.
 
@@ -711,7 +714,7 @@ Files: vercel.json, requirements.txt, .python-version, database.py, accounts.py
 
 20. TESTING
 
-The project has 145 automated checks. They confirm, among other things, that:
+The project has 149 automated checks. They confirm, among other things, that:
 
    - common searches and old station names find the right place
    - every station code in the city groups is real
@@ -727,7 +730,9 @@ The project has 145 automated checks. They confirm, among other things, that:
    - the AI cannot report a delay that no investigator found
 
 The checks use a stand-in for the outside services, so they are free to run and
-work without an internet connection.
+work without an internet connection. The checks of signing in and alerts run on both
+kinds of database. The PostgreSQL half is skipped unless the setting TEST_POSTGRES_URL
+holds the address of a test server.
 
 
 21. KNOWN LIMITS
