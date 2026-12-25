@@ -1,8 +1,16 @@
 # 🚂 Indian Railway Tracker
 
-A full-featured Indian Railway tracking web app with **PNR status checking**, **train search**, **live running status**, and **delay forecasts from 36 million past records**. Built with Flask and deployed on Vercel.
+Everything for a train journey in India on one website: **train search**, **live status**, **PNR**, a **moving train map**, **delay forecasts** learned from 36 million past records, **teams of AI agents** that plan a trip or explain a delay, and **email alerts**. Built with Flask and deployed on Vercel.
 
 🔗 **Live Demo**: [railway-delay-prediction.vercel.app](https://railway-delay-prediction.vercel.app)
+
+![Home page: a station signboard for the search, with a Vande Bharat on the Chenab Bridge](docs/home.webp)
+
+| Search results | AI Planner | Rail map |
+|:---:|:---:|:---:|
+| ![Trains with their planned time and expected delay](docs/trains.webp) | ![AI agents choosing a train](docs/plan.webp) | ![Satellite map with moving trains](docs/map.webp) |
+
+The screens show sample data, except the map.
 
 ---
 
@@ -47,6 +55,7 @@ A full-featured Indian Railway tracking web app with **PNR status checking**, **
 - Before a train starts, the alert already uses the delay of its incoming coaches
 - When it is serious, the Guardian calls the AI team that can help: the Detective explains the delay, and the Trip team finds another train
 - Tells you when a refund is possible, and what to do before the train leaves
+- Users see only their own alerts, and can delete their account with one click ([privacy page](https://railway-delay-prediction.vercel.app/privacy))
 
 ### 🔌 MCP Server
 - Nine railway tools for AI apps such as Claude, including both AI agent teams
@@ -79,10 +88,32 @@ Average error on 300,000 records from January and February 2026, using only earl
 | Layer | Technology |
 |-------|-----------|
 | **Backend** | Python, Flask |
-| **ML** | scikit-learn, NumPy |
-| **Frontend** | HTML, CSS, JavaScript |
-| **APIs** | RapidAPI (PNR Status), RailRadar API |
-| **Deployment** | Vercel (Serverless Python) |
+| **ML** | scikit-learn (gradient boosting), NumPy |
+| **AI agents** | Google Gemini, with an orchestrator written in plain Python |
+| **Frontend** | HTML, CSS, JavaScript, MapLibre GL |
+| **Sign-in and email** | Google OAuth (Authlib), Gmail |
+| **Database** | SQLite on your computer, PostgreSQL (Supabase) online |
+| **Live data** | RailRadar, irctc.dev, a PNR service on RapidAPI, Open-Meteo |
+| **AI tools** | MCP server |
+| **Deployment** | Vercel (serverless Python), cron-job.org as the timer |
+
+### How the parts fit together
+
+```mermaid
+flowchart LR
+    B[Browser] --> F[Flask server]
+    F --> S[Stored files and ML model]
+    F --> L[Live railway services]
+    F --> A[AI agent teams]
+    A --> G[Google Gemini]
+    A --> L
+    A --> S
+    F --> D[(SQLite or Supabase)]
+    T[Timer] --> F
+    F --> M[Gmail alerts]
+```
+
+The AI agents explain and choose, but ordinary code fetches the facts and limits the answers. For example, a verdict can never contain a delay that no investigator found.
 
 ---
 
@@ -98,7 +129,7 @@ Average error on 300,000 records from January and February 2026, using only earl
 ├── build_data.py        # Builds the files in data/
 ├── accounts.py          # Sign in with Google, and each user's alerts
 ├── alerts.py            # Watches trains and sends the emails
-├── database.py          # The SQLite file with users and alerts
+├── database.py          # Users and alerts: SQLite on your computer, PostgreSQL online
 ├── detective.py         # AI agent team that investigates delays
 ├── trip.py              # AI agent team that plans a trip
 ├── guardian.py          # Calls the right team when a watched train is in trouble
@@ -112,7 +143,9 @@ Average error on 300,000 records from January and February 2026, using only earl
 ├── build_borders.py     # Builds the national and state borders
 ├── data/                # Stations, trains, and stops with delay history
 ├── static/              # CSS, images, and one JavaScript file per tool
-├── templates/index.html
+├── templates/           # Main page, map page and privacy page
+├── docs/                # Pictures for this README
+├── vercel.json          # How Vercel runs the site
 ├── DOCUMENTATION.txt    # Every feature explained
 └── tests/
 ```
@@ -122,15 +155,24 @@ Average error on 300,000 records from January and February 2026, using only earl
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Python 3.11+
-- API keys from [RapidAPI](https://rapidapi.com/) and [RailRadar](https://railradar.in/)
+- Python 3.12 or newer (the live site uses 3.13)
+- Optional keys. Suggestions, the map and forecasts for future dates work without any. Each key switches on its own part:
+
+| Key | Needed for |
+|---|---|
+| `RAILAPI_KEY` ([RailRadar](https://railradar.in/)) | Train search, live status, cancelled trains |
+| `IRCTC_DEV_KEY` (irctc.dev) | Seats, fares, station boards, AI teams, alerts |
+| `RAPIDAPI_KEY` ([RapidAPI](https://rapidapi.com/)) | PNR status |
+| `GEMINI_API_KEY` | AI Detective and AI Planner |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SECRET_KEY` | Sign-in |
+| `MAIL_ADDRESS`, `MAIL_PASSWORD` | Alert emails |
 
 ### Installation
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/Saransh-Saurav/railway-delay-prediction.git
-   cd railway-delay-prediction
+   git clone https://github.com/Saransh-Saurav/Indian-Railway_Tracking_and_delay-prediction.git
+   cd Indian-Railway_Tracking_and_delay-prediction
    ```
 
 2. **Create a virtual environment**
@@ -182,6 +224,17 @@ Other apps ask for the same two things: the command (Python) and its argument (`
 
 ---
 
+## 🧪 Testing
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+150 checks, with stand-ins for the outside services, so they are free and work offline. The account tests also run on PostgreSQL when `TEST_POSTGRES_URL` holds the address of a test server, and are skipped otherwise.
+
+---
+
 ## 🔄 Refreshing the Data
 
 This downloads about 1 GB from the [Kaggle delay dataset](https://www.kaggle.com/datasets/rxydenxd/indian-railways-delay-dataset) (MIT licence) into `raw/`:
@@ -196,8 +249,6 @@ python build_borders.py
 python train_delay_model.py
 python -m pytest
 ```
-
-The account tests also run on PostgreSQL when `TEST_POSTGRES_URL` holds the address of a test server.
 
 ---
 
@@ -230,6 +281,7 @@ After that, every push to `main` updates the site by itself, and other branches 
 | `/` | GET | Main web interface |
 | `/map` | GET | Rail map |
 | `/privacy` | GET | What is stored about people who sign in |
+| `/api/trip?from=DBG&to=NDLS&date=YYYY-MM-DD&need=...` | GET | AI Planner, one JSON line per step |
 | `/api/map/stations`, `/network`, `/borders` | GET | Map layers |
 | `/api/map/trains` | GET | Estimated positions of the trains running now |
 | `/api/search?q=12301` | GET | Trains and stations together |
@@ -254,11 +306,12 @@ After that, every push to `main` updates the site by itself, and other branches 
 
 ---
 
-## 📸 Screenshots
+## 🚧 Known Limits
 
-| PNR Status | Train Search | Delay Prediction |
-|:---:|:---:|:---:|
-| Check real-time PNR status | Find trains between stations | Forecasts from past delays |
+- Tickets cannot be booked, and seats and fares are unofficial
+- Moving trains on the map are estimates, not satellite tracking
+- Delay records end in February 2026, so newer trains may be missing
+- All visitors share the free limits: 500 RailRadar requests a month and 10 irctc.dev requests a minute
 
 ---
 
@@ -270,7 +323,7 @@ This is an **unofficial** project built for educational purposes. It is **not af
 
 ## 📄 License
 
-This project is open source and available under the [MIT License](LICENSE).
+This project is open source and available under the MIT License. The data has its own licences: see section 17 of [DOCUMENTATION.txt](DOCUMENTATION.txt).
 
 ---
 
