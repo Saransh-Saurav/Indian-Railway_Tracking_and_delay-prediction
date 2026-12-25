@@ -598,7 +598,8 @@ Remembered answers are kept in the server's memory and are lost when it restarts
      They are kept in a file named .env, which is excluded from version control.
    - Only people who sign in are stored: their name, email address, Google
      account number and journeys. Online they are kept by Supabase, a database service.
-     Emails are sent through Gmail.
+     Emails are sent through Gmail. The page /privacy tells visitors the same, and
+     Google needs it before everybody may sign in.
    - PNR numbers are passed to an outside PNR service to get the answer. The
      application does not store them on its server.
    - Station codes, train numbers, PNR numbers and dates are checked before an
@@ -714,7 +715,7 @@ Files: vercel.json, requirements.txt, .python-version, database.py, accounts.py
 
 20. TESTING
 
-The project has 149 automated checks. They confirm, among other things, that:
+The project has 150 automated checks. They confirm, among other things, that:
 
    - common searches and old station names find the right place
    - every station code in the city groups is real

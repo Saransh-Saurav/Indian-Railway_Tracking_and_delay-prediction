@@ -86,6 +86,11 @@ def rail_map():
     return render_template("map.html")
 
 
+@app.route("/privacy")
+def privacy():
+    return render_template("privacy.html")
+
+
 @app.route("/api/map/<any(stations, network, borders):name>")
 def map_data(name):
     return send_from_directory("data", f"map_{name}.json", max_age=86400)

@@ -229,6 +229,7 @@ After that, every push to `main` updates the site by itself, and other branches 
 |----------|--------|-------------|
 | `/` | GET | Main web interface |
 | `/map` | GET | Rail map |
+| `/privacy` | GET | What is stored about people who sign in |
 | `/api/map/stations`, `/network`, `/borders` | GET | Map layers |
 | `/api/map/trains` | GET | Estimated positions of the trains running now |
 | `/api/search?q=12301` | GET | Trains and stations together |

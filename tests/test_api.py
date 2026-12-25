@@ -138,3 +138,9 @@ def test_notices_are_shortened(monkeypatch):
     web.railway_notices.cache.clear()
     assert get("/api/notices").json == [{"train": "1", "name": "A", "day": "2026-12-25", "kind": "CANCELLED", "text": "Train is Cancelled"}]
     web.railway_notices.cache.clear()
+
+
+def test_the_privacy_page_is_linked_from_the_home_page():
+    browser = web.app.test_client()
+    assert 'href="/privacy"' in browser.get("/").text
+    assert "Delete account" in browser.get("/privacy").text

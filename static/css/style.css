@@ -196,6 +196,9 @@ body:not([data-tab="home"]) .sign { width: 100%; box-shadow: none; }
 .map-card p { margin: 5px 0 15px; }
 .map-card small { position: absolute; right: 8px; bottom: 4px; max-width: 60%; padding: 0 7px; border-radius: 4px; background: rgba(18, 32, 74, 0.8); color: white; font-size: 12px; }
 footer { padding: 20px var(--edge) 25px; font-size: 13px; }
+.privacy { margin-top: 27px; }
+.privacy p { max-width: 75ch; }
+.privacy h2 { margin: 20px 0 4px; font-size: 18px; }
 
 /* Plan: the AI planner */
 .planner { margin-bottom: 29px; padding: 18px clamp(15px, 3vw, 27px); border-radius: 12px; background: var(--ink); color: white; }

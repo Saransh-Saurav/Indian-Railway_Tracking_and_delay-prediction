@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy - Indian Railway Tracker</title>
+  <link rel="icon" href="{{ url_for('static', filename='images/logo.svg') }}" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&display=swap" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+
+<body data-tab="privacy">
+  <header class="bar">
+    <a class="brand" href="/"><img src="{{ url_for('static', filename='images/logo.svg') }}" alt="" />Indian Railway Tracker</a>
+  </header>
+
+  <main>
+    <article class="panel privacy">
+      <h1>Privacy</h1>
+      <p>You can search trains without an account. Signing in is only for email alerts about a journey.</p>
+
+      <h2>When you sign in with Google</h2>
+      <p>Google tells us your name, your email address and your Google account number. We never see your password, and we
+        ask for nothing else from your Google account. We use these details only to recognise you and to email you about
+        the journeys you add. We do not sell them or use them for advertising.</p>
+
+      <h2>What we keep</h2>
+      <p>We keep those three details, the journeys you add, and the messages we wrote about them. They are stored in a
+        Supabase database, and the emails are sent through Gmail. A cookie keeps you signed in for up to 30 days.</p>
+
+      <h2>How to delete it</h2>
+      <p>A journey is deleted soon after your train has reached your station. To delete everything at once, open
+        <a href="/#journeys">My journeys</a> and press “Delete account”. You can also remove this app in your
+        <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener">Google account</a>.</p>
+
+      <h2>What other services receive</h2>
+      <p>Your searches go to the railway data services that answer them, including the PNR number when you check one.
+        The AI planner and the AI advice use Google Gemini, which receives the train, stations and times, and the words you type into
+        the planner. It does not receive your name or email address, so please do not type them there. The website runs
+        on Vercel, and its fonts and maps come from other servers, which can see your internet address.</p>
+
+      <h2>What stays in your browser</h2>
+      <p>Your last searches and the last train you followed are saved only in your own browser. Clear the data of this
+        website in your browser to remove them.</p>
+
+      <h2>Questions</h2>
+      <p>This website is made for learning and is not connected with Indian Railways or IRCTC. Ask us on
+        <a href="https://github.com/Saransh-Saurav/Indian-Railway_Tracking_and_delay-prediction/issues" target="_blank" rel="noopener">GitHub</a>.
+        That page is public, so please leave out personal details.</p>
+      <p class="note">Last changed on 25 December 2026.</p>
+    </article>
+  </main>
+</body>
+
+</html>
