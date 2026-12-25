@@ -36,6 +36,11 @@ A full-featured Indian Railway tracking web app with **PNR status checking**, **
 - Finds the train that brings your train's coaches, even when the app still says "on time"
 - A Skeptic agent argues against the theory, and code stops the AI from inventing numbers
 
+### 🔔 Sign In and Email Alerts
+- Sign in with Google; the app never sees a password
+- Emails when a train is late, changes by 15 minutes or more, is cancelled, or is about to arrive
+- Before a train starts, the alert already uses the delay of its incoming coaches
+
 ### 🗺️ Rail Map
 - 8,873 stations and the railway network on a satellite or dark map
 - Moving trains with small train icons, at positions estimated from the timetable and usual delays
@@ -80,6 +85,9 @@ Average error on 300,000 records from January and February 2026, using only earl
 ├── train_delay_model.py # Tests and trains the delay model
 ├── model/               # Trained model
 ├── build_data.py        # Builds the files in data/
+├── accounts.py          # Sign in with Google, and each user's alerts
+├── alerts.py            # Watches trains and sends the emails
+├── database.py          # The SQLite file with users and alerts
 ├── detective.py         # AI agent team that investigates delays
 ├── rakes.py             # Which train brings another train's coaches
 ├── build_rakes.py       # Finds those coach links in past delays
@@ -132,6 +140,11 @@ Average error on 300,000 records from January and February 2026, using only earl
    RAILAPI_KEY=your_railapi_key_here
    IRCTC_DEV_KEY=your_irctc_dev_key_here
    GEMINI_API_KEY=your_gemini_key_here
+   GOOGLE_CLIENT_ID=your_client_id_here
+   GOOGLE_CLIENT_SECRET=your_client_secret_here
+   SECRET_KEY=any_long_random_text
+   MAIL_ADDRESS=your_address@gmail.com
+   MAIL_PASSWORD=your_gmail_app_password
    ```
 
 5. **Run the app**
@@ -169,6 +182,8 @@ python -m pytest
    - `GEMINI_API_KEY`
 4. Click **Deploy**
 
+> Sign-in and email alerts need a server that keeps running and keeps its files. Vercel does neither, so there they need a hosted database and an outside scheduler.
+
 The `vercel.json` file handles all routing configuration automatically.
 
 ---
@@ -194,6 +209,8 @@ The `vercel.json` file handles all routing configuration automatically.
 | `/api/stations/CNB/board?hours=2` | GET | Station board |
 | `/api/notices` | GET | Cancelled, diverted and rescheduled trains |
 | `/api/fares`, `/api/seats`, `/api/connections` | GET | Fares, seats and trips with a change |
+| `/login`, `/logout`, `/api/me` | GET, POST, GET | Sign in, sign out, who am I |
+| `/api/alerts` | GET, POST, DELETE | The signed-in user's alerts |
 | `/live_status?train=12301` | GET | Get live running status |
 | `/predict_delay?train=12301&station=CNB&date=YYYY-MM-DD` | GET | Live delay today, or the ML forecast |
 | `/health` | GET | Health check |

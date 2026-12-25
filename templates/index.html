@@ -252,6 +252,38 @@
     </section>
 
     <section class="dashboard-grid">
+      <div class="dashboard-card alerts-card">
+        <h2>🔔 Email Alerts</h2>
+        <div id="signedOut">
+          <p class="dashboard-empty">Get an email when your train is late, cancelled or about to arrive. We only keep your name, email address and alerts.</p>
+          <a class="google-btn" href="/login">Sign in with Google</a>
+          <div id="alertMessageOut"></div>
+        </div>
+        <div id="signedIn" hidden>
+          <p class="account"><span id="userName"></span>
+            <button class="link-btn" onclick="deleteAccount()">Delete account</button>
+            <button class="link-btn" onclick="signOut()">Sign out</button></p>
+          <p id="noEmails" class="late" hidden>This server cannot send emails yet, so no alerts will arrive. Add MAIL_ADDRESS and MAIL_PASSWORD to the .env file and restart.</p>
+          <div class="alert-form">
+            <div class="form-group">
+              <label for="alertTrainInput">Train</label>
+              <input type="text" id="alertTrainInput" placeholder="Number or name" autocomplete="off" />
+              <div class="autocomplete-list" id="alertTrainList" style="display:none;"></div>
+            </div>
+            <div class="form-group">
+              <label for="alertStation">Your station</label>
+              <select id="alertStation"><option value="">Pick a train first</option></select>
+            </div>
+            <div class="form-group">
+              <label for="alertDate">Day at this station</label>
+              <input type="date" id="alertDate" />
+            </div>
+            <button class="btn" id="alertBtn" onclick="addAlert()">Alert me</button>
+          </div>
+          <div id="alertMessage"></div>
+          <div class="dashboard-list" id="alertList"></div>
+        </div>
+      </div>
       <div class="dashboard-card">
         <h2>Recent Searches <button id="recentClear" class="link-btn" onclick="clearRecent()" hidden>Clear</button></h2>
         <p id="recentEmpty" class="dashboard-empty">Your searches will appear here. They are saved only in this browser.</p>
@@ -282,6 +314,7 @@
   <script src="{{ url_for('static', filename='js/delay.js') }}"></script>
   <script src="{{ url_for('static', filename='js/recent.js') }}"></script>
   <script src="{{ url_for('static', filename='js/autocomplete.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/alerts.js') }}"></script>
   <script src="{{ url_for('static', filename='js/home.js') }}"></script>
 </body>
 

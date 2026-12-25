@@ -39,3 +39,6 @@ instance/
 
 # Downloaded datasets
 raw/
+
+# Users and alerts
+app.db*

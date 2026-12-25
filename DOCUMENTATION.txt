@@ -45,7 +45,7 @@ page with seven tabs, and adds a map of the railway network:
    AI Detective    Will it really leave on time today, and if not, why?
 
 Below the tabs are the visitor's own recent searches and a few common routes.
-There is no account to create, and the page also works on a phone.
+An account is needed only for email alerts, and the page also works on a phone.
 
 This is an unofficial educational project. It is not connected with Indian
 Railways or IRCTC, and it does not sell tickets.
@@ -406,7 +406,50 @@ Files: detective.py (the team), rakes.py and build_rakes.py (coach links),
 sources.py (outside services), static/js/detective.js, data/rakes.json
 
 
-11. WHAT HAPPENS WHEN SOMETHING GOES WRONG
+11. SIGNING IN AND EMAIL ALERTS
+
+Visitors can use everything else without an account. Signing in with Google adds
+email alerts: choose a train, your station and the day.
+
+Emails are sent only when there is news:
+
+   - about 12 hours before the train is due, with the expected time
+   - when the delay changes by 15 minutes or more
+   - when the train is cancelled
+   - about 45 minutes before the train reaches your station
+
+A train is checked every 30 minutes, and every 10 minutes in the last 3 hours.
+Before the train starts, the alert uses the delay of the train that brings its
+coaches, when that link is known. An email can arrive late or unnoticed, so it
+should not be the only alarm for getting off at night.
+
+How signing in works:
+
+   1. "Sign in with Google" sends the browser to Google, together with a secret
+      random value called the state.
+   2. The visitor signs in there. This application never sees the password.
+   3. Google sends the browser back with the state and a code that works once.
+      The application checks the state and swaps the code for the person's name
+      and email address, directly with Google.
+   4. The application remembers the visitor with a cookie. The cookie is signed
+      with a secret key, so changing it makes it invalid.
+
+Two different questions are asked. Authentication asks "who are you?" and is
+answered by the steps above. Authorization asks "are you allowed to do this?".
+Every request for an alert also checks that it belongs to the signed-in user, so
+nobody can see or delete the alerts of someone else by guessing a number.
+
+"Delete account" removes the account and all its alerts at once. An alert is also
+deleted by itself after the journey.
+
+Alerts need a server that runs all the time and keeps its files. The current free
+hosting (Vercel) does not, so there this feature would need a hosted database and
+an outside scheduler.
+
+Files: accounts.py, alerts.py, database.py, static/js/alerts.js, app.db
+
+
+12. WHAT HAPPENS WHEN SOMETHING GOES WRONG
 
 Errors are explained in plain language in the place where the result would have
 been:
@@ -424,7 +467,7 @@ If live information is unavailable, the delay tab uses its forecast instead of
 showing an error.
 
 
-12. SAVING API REQUESTS
+13. SAVING API REQUESTS
 
 Live railway information comes from a service whose free plan allows 500 requests
 a month, so the application avoids asking for the same thing twice:
@@ -443,13 +486,14 @@ Failed requests are not remembered, so a temporary fault does not linger.
 Remembered answers are kept in the server's memory and are lost when it restarts.
 
 
-13. PRIVACY AND SECURITY
+14. PRIVACY AND SECURITY
 
    - The AI receives only the train, station, times and facts about trains. PNR
      numbers and personal details are never sent to it.
    - The secret API keys stay on the server and are never sent to the browser.
      They are kept in a file named .env, which is excluded from version control.
-   - The application has no user accounts and no database of visitors.
+   - Only people who sign in are stored: their name, email address, Google
+     account number and alerts. Emails are sent through Gmail.
    - PNR numbers are passed to an outside PNR service to get the answer. The
      application does not store them on its server.
    - Station codes, train numbers, PNR numbers and dates are checked before an
@@ -458,7 +502,7 @@ Remembered answers are kept in the server's memory and are lost when it restarts
      so it cannot run code in the visitor's browser.
 
 
-14. WHERE THE DATA COMES FROM
+15. WHERE THE DATA COMES FROM
 
    RailRadar API            train searches and live running status
    RapidAPI PNR service     PNR status
@@ -475,7 +519,7 @@ about 13 MB. The build_data.py program repeats this step when newer data is
 needed, and train_delay_model.py then retrains the model.
 
 
-15. HOW THE PARTS FIT TOGETHER
+16. HOW THE PARTS FIT TOGETHER
 
    Browser            the page, styles, and one script for each tab
       |
@@ -506,9 +550,9 @@ in the running application. An earlier version prepared them in two places that
 had drifted apart, which made its forecasts unreliable.
 
 
-16. TESTING
+17. TESTING
 
-The project has 63 automated checks. They confirm, among other things, that:
+The project has 76 automated checks. They confirm, among other things, that:
 
    - common searches and old station names find the right place
    - every station code in the city groups is real
@@ -520,13 +564,14 @@ The project has 63 automated checks. They confirm, among other things, that:
    - the national outline and all 36 states and territories are present
    - a route is the same line in both directions
    - only trains running that day appear on the map
+   - a user cannot see or delete the alerts of another user
    - the AI cannot report a delay that no investigator found
 
 The checks use a stand-in for the outside services, so they are free to run and
 work without an internet connection.
 
 
-17. KNOWN LIMITS
+18. KNOWN LIMITS
 
    - Trips with a change cover at most two changes.
    - Tickets cannot be booked, and seat numbers are unofficial.
@@ -539,7 +584,7 @@ work without an internet connection.
      Check official sources before travelling.
 
 
-18. WORDS USED IN THIS DOCUMENT
+19. WORDS USED IN THIS DOCUMENT
 
    API          A way for one program to ask another for information.
    IRCTC        The company that sells Indian railway tickets online.

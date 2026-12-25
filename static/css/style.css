@@ -968,3 +968,18 @@ input::placeholder {
 .leg strong { display: block; }
 .change { margin: 8px 0; padding: 7px 10px; border-radius: 7px; background: #f8fafc; }
 .fares .spinner, .btn-light .spinner, .tc-live .spinner { display: inline-block; border-color: #bfdbfe; border-top-color: #2563eb; }
+
+/* Account and email alerts */
+.alerts-card { grid-column: 1 / -1; }
+.google-btn { display: inline-block; margin-top: 10px; padding: 10px 18px; border: 1px solid #747775; border-radius: 20px; color: #1f1f1f; font-size: 0.85rem; font-weight: 600; text-decoration: none; }
+.google-btn:hover { background: #f1f5f9; }
+.account { color: var(--text-main); font-size: 0.85rem; font-weight: 600; }
+.account small { color: var(--text-soft); font-weight: 400; }
+.account .link-btn, #alertList .link-btn { margin-left: 14px; }
+#alertList .dashboard-item { min-height: 0; cursor: default; }
+.alert-form { display: grid; grid-template-columns: 1.3fr 1fr 1fr auto; gap: 12px; align-items: end; margin-top: 12px; }
+.alert-form .btn { margin-bottom: 0.7rem; }
+.alert-form input, .alert-form select, .alert-form .btn { height: 46px; box-sizing: border-box; }
+.alert-form select { width: 100%; padding: 0 0.7rem; border: 1.5px solid #e2e8f0; border-radius: 10px; background: white; font: inherit; }
+#alertMessage { margin-bottom: 10px; font-size: 0.82rem; }
+@media (max-width: 720px) { .alert-form { grid-template-columns: 1fr; gap: 0; } }

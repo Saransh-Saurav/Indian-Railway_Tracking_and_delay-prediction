@@ -6,3 +6,4 @@ numpy==2.5.0
 pandas
 scikit-learn==1.9.0
 cachetools==8.0.5
+Authlib>=1.6,<2

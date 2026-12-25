@@ -8,6 +8,8 @@ from cachetools import TLRUCache, TTLCache, cached
 from flask import Flask, Response, jsonify, render_template, request, send_from_directory
 from dotenv import load_dotenv
 
+from accounts import add_accounts
+from alerts import start_watching
 from alternatives import alternatives
 from delays import STOPS, delay_status, forecast, live_delay
 from detective import solve
@@ -21,6 +23,7 @@ TRAINS_BY_CODE = {t["code"]: t for t in TRAINS}
 load_dotenv()
 
 app = Flask(__name__)
+add_accounts(app)
 
 RAPIDAPI_KEY = os.getenv("RAPIDAPI_KEY", "")
 RAILAPI_KEY  = os.getenv("RAILAPI_KEY", "")
@@ -308,4 +311,6 @@ def health():
 if __name__ == "__main__":
     port  = int(os.getenv("PORT", 5000))
     debug = os.getenv("FLASK_ENV", "production") == "development"
+    if not debug or os.getenv("WERKZEUG_RUN_MAIN"):  # debug mode runs two copies, and only one may send emails
+        start_watching()
     app.run(host="0.0.0.0", port=port, debug=debug)

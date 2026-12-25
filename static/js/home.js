@@ -1,11 +1,12 @@
 // Connects the forms on the main page. Loaded last, after every tab's script
-for (const id of ['travelDate', 'delayDate', 'detectiveDate']) $(id).value = $(id).min = todayIST();
+for (const id of ['travelDate', 'delayDate', 'detectiveDate', 'alertDate']) $(id).value = $(id).min = todayIST();
 
 const trainLabel = t => `${t.code} – ${t.name}`;
 autocomplete('fromInput', 'fromList', '/api/stations', { codeId: 'fromCode' });
 autocomplete('toInput', 'toList', '/api/stations', { codeId: 'toCode' });
 autocomplete('delayStationInput', 'delayStationList', '/api/stations', { codeId: 'delayStationCode', label: s => `${s.name} (${s.code})` });
 autocomplete('delayTrainInput', 'delayTrainList', '/api/trains', { codeId: 'delayTrainNo', label: trainLabel });
+autocomplete('alertTrainInput', 'alertTrainList', '/api/trains', { label: trainLabel, onPick: loadAlertStops });
 autocomplete('boardStationInput', 'boardStationList', '/api/stations', { codeId: 'boardStationCode', onPick: () => showBoard() });
 autocomplete('detectiveTrainInput', 'detectiveTrainList', '/api/trains', { label: trainLabel });
 autocomplete('detectiveStationInput', 'detectiveStationList', '/api/stations', { codeId: 'detectiveStationCode' });

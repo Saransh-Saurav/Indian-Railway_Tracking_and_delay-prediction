@@ -1,0 +1,137 @@
+"""Sign in with Google, and the alerts of the signed-in user.
+
+Authentication = who are you?          Google checks the password and tells us the answer.
+Authorization  = what may you do?      Every query below also asks for the user's own id.
+"""
+import os
+from datetime import timedelta
+
+from authlib.integrations.base_client import OAuthError
+from authlib.integrations.flask_client import OAuth
+from flask import Blueprint, jsonify, redirect, request, session, url_for
+
+from alerts import first_check, mail_ready, now_in_india
+from database import database
+from detective import Case
+from railmap import TIMETABLE
+
+MAX_ALERTS = 10
+accounts = Blueprint("accounts", __name__)
+oauth = OAuth()
+
+
+def add_accounts(app):
+    app.secret_key = os.getenv("SECRET_KEY")  # signs the session cookie, so nobody can change it
+    app.config.update(
+        GOOGLE_CLIENT_ID=os.getenv("GOOGLE_CLIENT_ID"), GOOGLE_CLIENT_SECRET=os.getenv("GOOGLE_CLIENT_SECRET"),
+        PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+        SESSION_COOKIE_SAMESITE="Lax",  # other websites cannot act in the user's name
+        SESSION_COOKIE_SECURE=os.getenv("FLASK_ENV") != "development",  # HTTPS only, except while developing
+    )
+    oauth.init_app(app)
+    oauth.register("google", server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
+                   client_kwargs={"scope": "openid email profile", "code_challenge_method": "S256"})
+    app.register_blueprint(accounts)
+
+
+def login_ready():
+    return all(os.getenv(name) for name in ("SECRET_KEY", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"))
+
+
+def current_user():
+    if "user_id" not in session:
+        return None
+    with database() as db:
+        return db.execute("SELECT * FROM users WHERE id = ?", [session["user_id"]]).fetchone()
+
+
+# ---- Authentication ----
+
+@accounts.route("/login")
+def login():
+    """Step 1: send the visitor to Google, with a secret "state" to recognise them when they return."""
+    if not login_ready():
+        return redirect("/?login=not-ready")
+    return oauth.google.authorize_redirect(url_for("accounts.callback", _external=True))
+
+
+@accounts.route("/auth/callback")
+def callback():
+    """Step 2: Google sends the visitor back with a one-time code, which we swap for their identity."""
+    try:
+        person = oauth.google.authorize_access_token()["userinfo"]
+    except OAuthError:  # they pressed Cancel, or the "state" did not match
+        return redirect("/?login=failed")
+    with database() as db:
+        user = db.execute(
+            "INSERT INTO users (google_id, email, name) VALUES (?, ?, ?) "
+            "ON CONFLICT (google_id) DO UPDATE SET email = excluded.email, name = excluded.name RETURNING id",
+            [person["sub"], person["email"], person.get("name", "Traveller")]).fetchone()
+    session.clear()
+    session.permanent = True
+    session["user_id"] = user["id"]  # Step 3: remember them with a signed cookie
+    return redirect("/")
+
+
+@accounts.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return "", 204
+
+
+@accounts.route("/api/me", methods=["GET", "DELETE"])
+def me():
+    user = current_user()
+    if request.method == "DELETE" and user:
+        with database() as db:
+            db.execute("DELETE FROM users WHERE id = ?", [user["id"]])  # their alerts go too
+        session.clear()
+        return "", 204
+    return jsonify({"user": user and {"name": user["name"], "email": user["email"]}, "emails_ready": mail_ready()})
+
+
+# ---- Authorization: a user sees and deletes only their own alerts ----
+
+@accounts.before_request
+def alerts_need_login():
+    if request.path.startswith("/api/alerts") and not current_user():
+        return jsonify({"error": "Please sign in first."}), 401
+
+
+@accounts.route("/api/alerts")
+def list_alerts():
+    with database() as db:
+        rows = db.execute("SELECT id, train, station, day, told_delay FROM alerts WHERE user_id = ? ORDER BY day", [session["user_id"]])
+        return jsonify([dict(row) for row in rows])
+
+
+@accounts.route("/api/alerts", methods=["POST"])
+def add_alert():
+    if not mail_ready():
+        return jsonify({"error": "This server cannot send emails yet, so the alert was not saved."}), 503
+    wanted = request.get_json()
+    train, station = str(wanted.get("train", "")), str(wanted.get("station", ""))
+    now = now_in_india()
+    try:
+        day = now.fromisoformat(str(wanted.get("date", ""))).date()
+    except ValueError:
+        return jsonify({"error": "The date is not valid."}), 400
+    if station not in [stop[0] for stop in TIMETABLE.get(train, [])]:
+        return jsonify({"error": "This train does not stop there in our timetable."}), 400
+    if not now.date() <= day <= now.date() + timedelta(days=120):
+        return jsonify({"error": "Please choose a day in the next 120 days."}), 400
+    check = max(now, first_check(Case(train, station, day)))
+    with database() as db:
+        count = db.execute("SELECT COUNT(*) FROM alerts WHERE user_id = ?", [session["user_id"]]).fetchone()[0]
+        if count >= MAX_ALERTS:
+            return jsonify({"error": f"You can have {MAX_ALERTS} alerts. Please delete one first."}), 400
+        db.execute("INSERT OR IGNORE INTO alerts (user_id, train, station, day, next_check) VALUES (?, ?, ?, ?, ?)",
+                   [session["user_id"], train, station, day.isoformat(), check.isoformat()])
+    return jsonify({"first_email": check.isoformat()}), 201
+
+
+@accounts.route("/api/alerts/<int:number>", methods=["DELETE"])
+def delete_alert(number):
+    with database() as db:
+        gone = db.execute("DELETE FROM alerts WHERE id = ? AND user_id = ?", [number, session["user_id"]]).rowcount
+    return ("", 204) if gone else (jsonify({"error": "Alert not found."}), 404)
