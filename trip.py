@@ -24,6 +24,7 @@ from sources import connections, fares, railway_notices, seats, trains_on
 STATION_NAMES = {s["code"]: s["name"] for s in STATIONS}
 TRAIN_NAMES = {t["code"]: t["name"] for t in TRAINS}
 REJECTED = "the seat service does not know this train on this route and day"
+NO_ANSWER = "the seat service gives no seat information for"  # common for trains that leave today
 EXIT_TIME = timedelta(minutes=60)  # from the train to a place in the city
 RISKS = ["safe", "no time limit", "unknown", "risky", "too late"]  # best first
 CLASSES = {"low price": "SL 2S 3E 3A CC 2A 1A EC", "comfort": "2A 1A EC 3A CC 3E SL 2S"}
@@ -41,6 +42,7 @@ class Trip:
     cost: str = ""  # stays empty when seats could not be checked
     broken: list = field(default_factory=list)  # rules of the passenger that this trip breaks
     warnings: list = field(default_factory=list)
+    free: tuple = ()  # (next day with free seats, train, class and fare), when this trip is full
     busy: int = 0  # seconds until the seat service answers again
 
     def __post_init__(self):
@@ -51,6 +53,15 @@ class Trip:
     @property
     def waiting(self):
         return any("waiting list" in w for w in self.warnings)
+
+    @property
+    def unanswered(self):
+        return any(problem == REJECTED or problem.startswith(NO_ANSWER) for problem in self.broken)
+
+    @property
+    def seat(self):
+        """What the page may promise: "free", "waiting", or "unknown" when this trip cannot be recommended."""
+        return "unknown" if self.broken or not self.cost else "waiting" if self.waiting else "free"
 
     def __str__(self):
         route = ", then ".join(f"{leg['name']} from {leg['from_name']} {leg['leave']:%a %d %b %H:%M} to {leg['to_name']} "
@@ -105,8 +116,15 @@ def with_change(start, end, day):
     return trips
 
 
+def a_day_later(start, end, day):
+    trips = direct(start, end, day + timedelta(days=1))
+    for trip in trips:
+        trip.warnings.append("this train leaves a day later than you asked")
+    return trips
+
+
 SEARCHES = {"direct trains": direct, "a day earlier": lambda start, end, day: direct(start, end, day - timedelta(days=1)),
-            "nearby stations": nearby, "a change of train": with_change}
+            "nearby stations": nearby, "a change of train": with_change, "a day later": a_day_later}
 
 
 def timetabled(leg):
@@ -191,7 +209,15 @@ def judge_cost(trip, wish):
             price = f"₹{prices[chosen]}" if chosen in prices else "fare not known"
             total += prices.get(chosen, 0)
             day = leg["leave"].date()
-            days = seats(leg["train"], leg["from"], leg["to"], chosen, day)
+            name = chosen + (f" on {leg['train']}" if len(trip.legs) > 1 else "")
+            try:
+                days = seats(leg["train"], leg["from"], leg["to"], chosen, day)
+            except requests.HTTPError as problem:
+                if problem.response.status_code not in (400, 404):
+                    raise
+                trip.broken.append(f"{NO_ANSWER} {leg['train']} on this day")
+                parts.append(f"{name}: {price}, seats not known")
+                continue
             seat = next(s for s in days if s["date"] == day.isoformat())
             free = next((s["date"] for s in days if s["type"] == "AVAILABLE" and s["date"] > seat["date"]), None)
             status = seat["status"]
@@ -202,8 +228,10 @@ def judge_cost(trip, wish):
                 status = "no booking possible"
                 trip.broken.append(f"no {chosen} ticket can be booked on {leg['train']}")
             if free and seat["type"] not in ("AVAILABLE", "RAC"):
+                if len(trip.legs) == 1 and total <= (wish["max_fare"] or total):
+                    trip.free = free, leg["train"], f"{chosen}, {price}"
                 status += f", but seats are free on {datetime.fromisoformat(free):%a %d %b}"
-            parts.append(chosen + (f" on {leg['train']}" if len(trip.legs) > 1 else "") + f": {price}, {status}")
+            parts.append(f"{name}: {price}, {status}")
     except (requests.RequestException, KeyError, IndexError, StopIteration) as problem:
         status = getattr(getattr(problem, "response", None), "status_code", None)
         trip.warnings = [w for w in trip.warnings if "waiting list" not in w]  # of a first leg, when the second one failed
@@ -230,6 +258,7 @@ PLANNER = ("You are the planner of a team that chooses a train for an Indian pas
            "The time limit matters most, then a seat that can really be had, then what the passenger said is important. "
            "A free seat near the passenger's station beats a waiting list. "
            "The backup should still work if the first choice fails, so it is another trip. "
+           "If you choose a trip on another day than asked, say why. Never call a trip good when its seats are not known. "
            "The reason is one or two short, simple sentences to the passenger. It names the trip you choose and the facts of that trip that decided it. ")
 CRITIC = ("You are a critic who protects the passenger from a bad plan. Attack the planner's choice, using only the facts. "
           "Look for an arrival close to the time limit, a waiting list, a tight change of train, travel marked as 'at night' that would be hard "
@@ -260,6 +289,15 @@ def wish_text(wish):
 
 # ---- Help agent ----
 
+def earliest_seat(trip, board):
+    """For a flexible passenger: the first day on which one of the checked trains has free seats."""
+    found = min((t.free for t in board if t.free), default=None)
+    if trip.seat == "free" or not found:
+        return []
+    day, train, price = found
+    return [{"text": f"If you can wait: {train} has free seats on {datetime.fromisoformat(day):%a %d %b} ({price})"}]
+
+
 def next_steps(trip, wish):
     steps = [{"text": "Book the ticket on IRCTC", "link": "https://www.irctc.co.in/nget/train-search"}]
     if trip.waiting:
@@ -281,7 +319,7 @@ def next_steps(trip, wish):
 def view(trip):
     """A trip as the page shows it."""
     return {"legs": [{**leg, "leave": f"{leg['leave']:%a %d %b, %H:%M}", "arrive": f"{leg['arrive']:%a %d %b, %H:%M}"} for leg in trip.legs],
-            "day": trip.leave.date().isoformat(), "arrival": trip.arrival, "cost": trip.cost, "problems": trip.broken + trip.warnings}
+            "day": trip.leave.date().isoformat(), "arrival": trip.arrival, "cost": trip.cost, "problems": trip.broken + trip.warnings, "seat": trip.seat}
 
 
 # ---- The orchestrator ----
@@ -298,7 +336,7 @@ def plan(start, end, day, words, skip, now):
     waited = False
     # Leaving a day earlier helps only against a time limit
     board, left = [], [s for s in SEARCHES if s != "direct trains" and not (s == "a day earlier" and (day <= now.date() or not wish["need_by"]))
-                       and not (s == "a change of train" and wish["avoid_changes"])]
+                       and not (s == "a change of train" and wish["avoid_changes"]) and not (s == "a day later" and (wish["need_by"] or skip))]
 
     def check(found, most):
         """The Risk agent judges every trip, and the Comfort agent the best few (the seat service allows 10 requests a minute)."""
@@ -328,8 +366,12 @@ def plan(start, end, day, words, skip, now):
                     trip.warnings.append("seats and fares could not be checked, as the free seat service is busy. Try again in a minute")
             yield {"agent": "comfort", "text": "\n".join(f"{t.id}: {t.cost or 'could not be checked'}" for t in best)}
             board.extend(best)
-            # The next trains replace those the seat service does not know, but only once, because of its limit
-            best, others, notes = others[:sum(REJECTED in t.broken for t in best)], [], []
+            # The next trains replace those without an answer, but only once, because of the limit.
+            # When nobody answers for today, the other trains of today would not help either
+            missing = sum(t.unanswered for t in best)
+            if missing == len(best) and best[0].leave.date() == now.date():
+                missing = 0
+            best, others, notes = others[:missing], [], []
 
     def look(kind):
         left.remove(kind)
@@ -338,14 +380,18 @@ def plan(start, end, day, words, skip, now):
         except (requests.RequestException, KeyError):
             found = []
         yield {"agent": "route", "text": f"Also looked for {kind}: {len(found)} found."}
-        yield from check(found, 1 if trips and kind == "a change of train" else 3 if kind == "nearby stations" else 2)
+        yield from check(found, 1 if trips and kind == "a change of train" else 3 if kind in ("nearby stations", "a day later") else 2)
 
     yield from check(trips, 3)
     if not board:
-        for kind in [s for s in left if s != "a day earlier"]:
+        for kind in [s for s in left if s not in ("a day earlier", "a day later")]:
             yield from look(kind)
+        if not board and "a day later" in left:
+            yield from look("a day later")
     elif wish["need_by"] and "safe" not in [t.risk for t in board] and "a day earlier" in left:
         yield from look("a day earlier")  # never left to chance
+    elif day == now.date() and all(t.unanswered for t in board) and "a day later" in left:
+        yield from look("a day later")
     elif all(t.broken or t.waiting for t in board):
         yield from look("nearby stations")  # another station may still have seats
     if not board:
@@ -374,4 +420,4 @@ def plan(start, end, day, words, skip, now):
     if not doubt["accept"] or doubt["look_for"] != "nothing":
         trip, backup, reason, _ = decide(f"\nYou first chose {trip.id}. The critic said: {doubt['objection']}\nDecide again. Keep your choice if it is still the best.")
     yield {"agent": "plan", "choice": view(trip), "backup": view(backup) if backup and backup is not trip else None,
-           "reason": reason, "next": next_steps(trip, wish)}
+           "reason": reason, "next": earliest_seat(trip, board) + next_steps(trip, wish)}

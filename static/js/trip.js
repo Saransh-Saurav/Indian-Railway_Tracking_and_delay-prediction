@@ -5,12 +5,15 @@ const tripLegs = trip => trip.legs.map(leg => `
 const tripDetails = trip => `${tripLegs(trip)}<p>${trip.arrival}<br>${trip.cost}</p>
   ${trip.problems.length ? `<ul class="watch-out">${trip.problems.map(p => `<li>${p}</li>`).join('')}</ul>` : ''}`;
 
+// "Take" is kept for a train that still has a seat
+const HEADLINES = { free: 'Take', waiting: 'Best option, on the waiting list:', unknown: 'No confirmed seat. Closest match:' };
+
 function planCard({ choice, backup, reason, next }) {
   const first = choice.legs[0];
   const details = `'${first.train}', '${first.from}', '${choice.day}', '${first.to}'`;
   return `
     <div class="verdict">
-      <strong>Take ${choice.legs.map(leg => leg.train).join(' + ')}</strong>
+      <strong>${HEADLINES[choice.seat]} ${choice.legs.map(leg => leg.train).join(' + ')}</strong>
       <p>${reason}</p>
       ${tripDetails(choice)}
       <div class="plan-actions">

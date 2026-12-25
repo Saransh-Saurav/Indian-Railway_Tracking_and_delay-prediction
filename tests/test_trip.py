@@ -204,7 +204,9 @@ def test_a_low_price_puts_costly_trains_last(team):
 def test_a_full_train_names_the_next_day_with_seats(team, monkeypatch):
     monkeypatch.setattr(trip, "seats", lambda *a: [{"date": f"2026-12-{day}", "type": kind, "status": status} for day, kind, status in (
         (27, "WAITLIST", "GNWL9/WL9"), (28, "WAITLIST", "GNWL2/WL2"), (29, "AVAILABLE", "AVAILABLE-0012"))])
-    assert "waitlist 9, but seats are free on Tue 29 Dec" in plan()[-1]["choice"]["cost"]
+    last = plan()[-1]
+    assert "waitlist 9, but seats are free on Tue 29 Dec" in last["choice"]["cost"]
+    assert "has free seats on Tue 29 Dec (3A, ₹1400)" in last["next"][0]["text"]
 
 
 def test_a_train_the_seat_service_rejects_is_replaced_once(team, monkeypatch):
@@ -245,3 +247,20 @@ def test_the_backup_is_another_trip_and_no_day_earlier_without_a_limit(team, mon
     last = plan()[-1]
     assert last["backup"]["legs"][0]["train"] != last["choice"]["legs"][0]["train"]
     assert "a day earlier" not in str(asked)
+
+
+def test_no_seat_answer_for_today_makes_the_team_check_tomorrow(team, monkeypatch):
+    team["wish"]["arrive_by"] = ""
+    good = trip.seats
+    monkeypatch.setattr(trip, "seats", lambda *a: refuse(400) if a[-1] == NOW.date() else good(*a))
+    steps = list(trip.plan("NDLS", "PNBE", NOW.date(), "cheap", "", NOW))
+    assert [s["agent"] for s in steps].count("comfort") == 2  # today once, then tomorrow
+    assert "₹1400, seats not known" in str(steps)  # the fare is still shown
+    assert steps[-1]["choice"]["day"] == "2026-12-26" and steps[-1]["choice"]["seat"] == "free"
+
+
+def test_the_page_knows_when_no_seat_is_confirmed(team, monkeypatch):
+    team["seats"] = dict.fromkeys(SHORT, ("WAITLIST", "GNWL84/WL 36"))
+    assert plan()[-1]["choice"]["seat"] == "waiting"
+    monkeypatch.setattr(trip, "seats", lambda *a: refuse(400))
+    assert plan()[-1]["choice"]["seat"] == "unknown"
