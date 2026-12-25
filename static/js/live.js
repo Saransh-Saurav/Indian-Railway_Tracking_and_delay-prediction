@@ -1,125 +1,103 @@
-async function checkLiveStatus() {
+// Live status tab: each stop with its planned time and, below it, the real one
+const dayOf = (iso, options) => new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', ...options });
+
+// Planned time, then the real time in green or red. For stops still ahead: planned time plus today's delay
+function timeCell(planned, actual, late, ahead) {
+  if (!planned) return '<div></div>';
+  const real = actual || (ahead && late > 0 && new Date(new Date(planned).getTime() + late * 60000));
+  const color = ahead ? 'expected' : late > 1 ? 'late' : 'early'; // seconds can round up to one minute
+  return `<div>${formatTime(planned)}<b class="${color}">${real ? (ahead ? '~' : '') + formatTime(real) : '—'}</b></div>`;
+}
+
+function stopRow(stop, here, delay, running) {
+  const ahead = stop.status === 'upcoming';
+  const minutes = (new Date(stop.scheduledDeparture) - new Date(stop.scheduledArrival)) / 60000;
+  const food = running && ahead && minutes >= 5
+    ? `<a href="https://www.ecatering.irctc.co.in/station/${stop.stationCode}/outlets" target="_blank" rel="noopener">🍽 Order food</a>` : '';
+  return `
+    <li class="${ahead ? '' : 'passed'} ${here ? 'here' : ''}">
+      ${timeCell(stop.scheduledArrival, stop.actualArrival, ahead ? delay : stop.delayArrival, ahead)}
+      <div class="stop">
+        <strong>${stop.stationName}</strong>${here ? '<em>Train is here</em>' : ''}
+        <span>${Math.round(stop.distance ?? 0)} km${stop.platform ? ` · Platform <mark>${stop.platform}</mark>` : ''}</span>
+        ${food}
+      </div>
+      ${timeCell(stop.scheduledDeparture, stop.actualDeparture, ahead ? delay : stop.delayDeparture, ahead)}
+    </li>`;
+}
+
+// A calendar of the last 30 days. Days on which the train does not run cannot be chosen
+function dayCalendar(chosen, runDays = []) {
+  const format = (day, options) => day.toLocaleDateString('en-IN', { timeZone: 'UTC', ...options });
+  const today = new Date(`${todayIST()}T12:00:00Z`);
+  const first = new Date(today - 30 * 86400000);
+  const day = new Date(first - ((first.getUTCDay() + 6) % 7) * 86400000); // back to a Monday
+  let cells = '';
+  for (; day <= today; day.setUTCDate(day.getUTCDate() + 1)) {
+    const value = day.toISOString().slice(0, 10);
+    const runs = !runDays.length || runDays.includes(format(day, { weekday: 'short' }).toLowerCase());
+    const month = !cells || day.getUTCDate() === 1 ? `<small>${format(day, { month: 'short' })}</small>` : '';
+    cells += `<button class="${value === chosen ? 'chosen' : ''}" ${day >= first && runs ? '' : 'disabled'}
+      aria-label="${format(day, { dateStyle: 'full' })}" onclick="checkLiveStatus('${value}')">${month}${day.getUTCDate()}</button>`;
+  }
+  return `
+    <button class="day-button" popovertarget="dayCalendar">📅 ${chosen ? format(new Date(chosen), { weekday: 'short', day: 'numeric', month: 'short' }) : 'Choose a day'}</button>
+    <div id="dayCalendar" class="calendar" popover>
+      <strong>Day the train started</strong>
+      <div>${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(name => `<span>${name}</span>`).join('')}${cells}</div>
+      <p>Grey days: the train does not run, or the run is over 30 days old.</p>
+    </div>`;
+}
+
+// Coach codes start with letters that give the class
+const COACHES = [
+  [/^(ENG|L)$/, 'engine', 'Engine'], [/^H/, 'ac1', 'AC First'], [/^A/, 'ac2', 'AC 2 Tier'], [/^B/, 'ac3', 'AC 3 Tier'],
+  [/^M/, 'ac3e', 'AC 3 Economy'], [/^(EC|EA|E|K)\d/, 'ac1', 'Executive'], [/^CC|^C\d/, 'chair', 'AC Chair'],
+  [/^S\d/, 'sleeper', 'Sleeper'], [/^D\d/, 'general', 'Second Sitting'], [/^(GEN|GS|UR)/, 'general', 'General'],
+  [/^PC/, 'pantry', 'Pantry'],
+];
+
+function trainPicture(number, order) {
+  const coaches = order.split('-').map(code => {
+    const [, kind, name] = COACHES.find(([pattern]) => pattern.test(code)) || [null, 'other', 'Luggage'];
+    return `<li class="${kind}" title="${name}"><b>${kind === 'engine' ? number : code}</b><small>${name}</small></li>`;
+  });
+  return `<ol class="rake" aria-label="Coach order">${coaches.join('')}</ol>`;
+}
+
+async function checkLiveStatus(day = '') {
   const input = $('liveTrainInput').value.trim();
   const trainNo = input.match(/\d{4,5}/)?.[0];
   const result = $('live-result');
   if (!trainNo) { result.innerHTML = errBox('Missing train number', 'Please enter a train number or pick a train.'); return; }
   await run($('liveBtn'), result, 'Fetching...', async () => {
-    const data = await getJSON(`/live_status?train=${trainNo}`);
+    const { data } = await getJSON(`/live_status?train=${trainNo}&date=${day}`);
     saveRecent('live', `Train ${input}`, ['liveTrainInput']);
-    const d = data.data || data;
-    const train = d.train || {};
-    const route = d.route || [];
-    const currentLoc = d.currentLocation || {};
-    const delay = d.delayMinutes ?? null;
-    const delayText = delay === null ? '—' : delay === 0 ? '🟢 On Time' : `🔴 ${delay} min late`;
-    const delayColor = delay === 0 ? '#166534' : delay > 0 ? '#991b1b' : '#166534';
-    const delayBg = delay === 0 ? '#dcfce7' : delay > 0 ? '#fee2e2' : '#eff6ff';
+    const { train = {}, route = [], currentLocation: now = {}, delayMinutes: delay = 0, status, startDate } = data;
+    const running = status !== 'completed';
+    const stops = route.filter(s => s.isHalt || (running && s.stationCode === now.stationCode));
 
-    // Find current station name
-    const currentStation = route.find(s => s.stationCode === currentLoc.stationCode);
-    const currentName = currentStation?.stationName || '';
-
-    // Build station rows
-    const stationRows = route.map((s, i) => {
-      const isPast = s.status === 'departed';
-      const isCurrent = s.stationCode === currentLoc.stationCode;
-      const isUpcoming = s.status === 'upcoming';
-      const isHalt = s.isHalt;
-
-      const schedArr = formatTime(s.scheduledArrival);
-      const schedDep = formatTime(s.scheduledDeparture);
-      const actArr = formatTime(s.actualArrival);
-      const actDep = formatTime(s.actualDeparture);
-      const delayArr = s.delayArrival ? `+${s.delayArrival}m` : '';
-      const delayDep = s.delayDeparture ? `+${s.delayDeparture}m` : '';
-      const platform = s.platform ? `PF ${s.platform}` : '';
-
-      const dotColor = isCurrent ? '#2563eb' : isPast ? '#94a3b8' : '#e2e8f0';
-      const lineColor = isPast ? '#94a3b8' : '#e2e8f0';
-      const nameColor = isCurrent ? '#2563eb' : isPast ? '#64748b' : '#1e293b';
-      const nameBold = (isCurrent || isHalt) ? '700' : '400';
-
-      // Skip non-halt stations if not current (show as small)
-      if (!isHalt && !isCurrent) {
-        return `
-    <div style="display:flex;align-items:stretch;gap:10px;padding:4px 0;opacity:${isPast ? 0.4 : 0.7}">
-      <div style="display:flex;flex-direction:column;align-items:center;">
-        <div style="width:6px;height:6px;border-radius:50%;background:${dotColor};flex-shrink:0;margin-top:4px;"></div>
-        ${i < route.length - 1 ? `<div style="width:1px;flex:1;background:${lineColor};min-height:16px;"></div>` : ''}
-      </div>
-      <div style="flex:1;padding-bottom:2px;">
-        <div style="font-size:0.75rem;color:${nameColor};">${s.stationName} <span style="color:#cbd5e1;font-size:0.68rem;">${s.stationCode}</span></div>
-      </div>
-      <div style="font-size:0.7rem;color:#94a3b8;text-align:right;">${schedArr !== '—' ? schedArr : schedDep}</div>
-    </div>`;
-      }
-
-      return `
-  <div style="display:flex;align-items:stretch;gap:10px;padding:8px 0;border-bottom:1px solid #f1f5f9;${isPast ? 'opacity:0.55' : ''}">
-    <div style="display:flex;flex-direction:column;align-items:center;">
-      <div style="width:${isCurrent ? 14 : 10}px;height:${isCurrent ? 14 : 10}px;border-radius:50%;background:${dotColor};border:2px solid ${isCurrent ? '#2563eb' : isPast ? '#94a3b8' : '#cbd5e1'};flex-shrink:0;${isCurrent ? 'box-shadow:0 0 0 3px #bfdbfe;' : ''}margin-top:2px;"></div>
-      ${i < route.length - 1 ? `<div style="width:2px;flex:1;background:${lineColor};min-height:24px;margin:2px 0;"></div>` : ''}
-    </div>
-    <div style="flex:1;">
-      <div style="font-size:0.88rem;font-weight:${nameBold};color:${nameColor};">
-        ${s.stationName}
-        ${isCurrent ? '<span style="font-size:0.65rem;background:#2563eb;color:white;padding:1px 6px;border-radius:4px;margin-left:4px;">● HERE</span>' : ''}
-      </div>
-      <div style="font-size:0.7rem;color:#94a3b8;margin-top:1px;">
-        ${s.stationCode}${s.distance ? ' · ' + s.distance + ' km' : ''}${platform ? ' · ' + platform : ''}
-      </div>
-      ${(actArr || actDep) && !isUpcoming ? `<div style="font-size:0.7rem;color:#2563eb;margin-top:2px;">Actual: ${actArr} / ${actDep} ${delayArr || delayDep ? `<span style="color:#dc2626;">(${delayDep || delayArr})</span>` : ''}</div>` : ''}
-    </div>
-    <div style="text-align:right;flex-shrink:0;min-width:60px;">
-      <div style="font-size:0.78rem;font-weight:600;color:#1e293b;">${schedArr !== '—' ? schedArr : ''}</div>
-      <div style="font-size:0.72rem;color:#64748b;">${schedDep !== schedArr && schedDep !== '—' ? schedDep : ''}</div>
-    </div>
-  </div>`;
+    let lastDay = '';
+    const rows = stops.map(stop => {
+      const date = dayOf(stop.scheduledArrival || stop.scheduledDeparture, { weekday: 'short', day: 'numeric', month: 'short' });
+      const heading = date === lastDay ? '' : `<li class="day"><span>Arrival</span><span>${date}</span><span>Departure</span></li>`;
+      lastDay = date;
+      return heading + stopRow(stop, running && stop.stationCode === now.stationCode, delay, running);
     }).join('');
 
-    const updatedAt = d.lastUpdatedAt ? formatTime(d.lastUpdatedAt) : '';
-
     return `
-  <div style="margin-top:1rem;">
-    <div class="result-header">
-      <div class="train-icon"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M6 18v2M18 18v2M2 11h20M8 6V4M16 6V4"/></svg></div>
-      <div>
-        <div class="train-name">${train.name || d.trainName || 'Train ' + trainNo}</div>
-        <div class="train-meta">#${train.number || trainNo} · ${train.type || ''} · ${train.totalHalts || ''} halts</div>
+      <div class="live-head">
+        <div>
+          <div class="train-name">${train.number || trainNo} ${train.name || ''}</div>
+          <div class="${delay > 0 ? 'late' : 'early'}">
+            ${running ? 'Now near' : 'Reached'} ${now.stationName || '—'} · ${delay > 0 ? `${delay} min late` : 'on time'}
+          </div>
+          <div class="train-meta">Updated ${data.lastUpdatedAt ? `${dayOf(data.lastUpdatedAt, { day: 'numeric', month: 'short' })}, ${formatTime(data.lastUpdatedAt)}` : '—'}</div>
+        </div>
+        ${dayCalendar(startDate, train.runDays)}
       </div>
-      <div class="pnr-tag" style="background:${delayBg};color:${delayColor};font-size:0.75rem;">${delayText}</div>
-    </div>
-
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:1rem;">
-      <div style="background:#f8fafc;border-radius:8px;padding:0.7rem;">
-        <div style="font-size:0.65rem;color:#94a3b8;margin-bottom:3px;">FROM</div>
-        <div style="font-size:0.82rem;font-weight:700;color:#1e293b;">${train.source?.name || '—'}</div>
-      </div>
-      <div style="background:#f8fafc;border-radius:8px;padding:0.7rem;text-align:right;">
-        <div style="font-size:0.65rem;color:#94a3b8;margin-bottom:3px;">TO</div>
-        <div style="font-size:0.82rem;font-weight:700;color:#1e293b;">${train.destination?.name || '—'}</div>
-      </div>
-    </div>
-
-    ${currentName ? `
-    <div style="background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:10px;padding:0.9rem;margin-bottom:1rem;display:flex;align-items:center;justify-content:space-between;">
-      <div>
-        <div style="font-size:0.65rem;color:#2563eb;font-weight:700;margin-bottom:3px;">📍 CURRENT LOCATION</div>
-        <div style="font-size:1rem;font-weight:700;color:#1e293b;">${currentName}</div>
-        <div style="font-size:0.72rem;color:#64748b;margin-top:2px;">Status: ${currentLoc.status || '—'}${updatedAt ? ' · Updated ' + updatedAt : ''}</div>
-      </div>
-      <div style="text-align:right;">
-        <div style="font-size:0.65rem;color:#94a3b8;">Avg Speed</div>
-        <div style="font-size:0.9rem;font-weight:700;color:#1e293b;">${train.avgSpeed || '—'} km/h</div>
-      </div>
-    </div>` : ''}
-
-    <div style="font-size:0.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:0.5rem;">
-      Full Route · ${route.length} stations
-    </div>
-    <div style="max-height:500px;overflow-y:auto;padding-right:4px;">
-      ${stationRows}
-    </div>
-  </div>`;
+      ${train.coachPosition ? trainPicture(train.number || trainNo, train.coachPosition) : ''}
+      ${running ? '<a class="chart-link" href="https://www.irctc.co.in/online-charts/" target="_blank" rel="noopener">Vacant berths after charting (IRCTC) ↗</a>' : ''}
+      <ol class="timeline">${rows}</ol>`;
   });
 }

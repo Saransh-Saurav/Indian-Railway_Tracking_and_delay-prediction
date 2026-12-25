@@ -848,3 +848,53 @@ input::placeholder {
 
 .map-link { display: inline-block; margin-top: 8px; padding: 6px 12px; border-radius: 8px; background: rgba(255, 255, 255, 0.16); color: white; font-size: 0.82rem; font-weight: 600; text-decoration: none; }
 .map-link:hover { background: rgba(255, 255, 255, 0.28); }
+
+/* Live status timeline */
+.late { color: #b91c1c; }
+.early { color: #15803d; }
+.expected { color: #b45309; }
+.live-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-top: 1rem; font-size: 0.85rem; font-weight: 600; }
+.day-button { flex-shrink: 0; padding: 8px 12px; border: 1.5px solid #cbd5e1; border-radius: 20px; background: white; color: #1e293b; font: inherit; cursor: pointer; }
+.calendar { margin: auto; padding: 18px; border: none; border-radius: 16px; color: #1e293b; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35); }
+.calendar::backdrop { background: rgba(15, 23, 42, 0.45); }
+.calendar div { display: grid; grid-template-columns: repeat(7, 40px); gap: 4px; margin: 12px 0; text-align: center; }
+.calendar span, .calendar p { color: #64748b; font-size: 0.7rem; font-weight: 400; }
+.calendar div button { height: 40px; padding: 0; border: none; border-radius: 10px; background: #eff6ff; color: #1e3a8a; font: 600 0.82rem inherit; cursor: pointer; }
+.calendar div button small { display: block; font-size: 0.55rem; line-height: 1; }
+.calendar div button:hover { background: #bfdbfe; }
+.calendar div button:disabled { background: none; color: #cbd5e1; cursor: default; }
+.calendar div button.chosen { background: #2563eb; color: white; }
+.chart-link { display: block; margin-top: 10px; font-size: 0.78rem; color: #1d4ed8; font-weight: 600; text-decoration: none; }
+/* A train drawn from the side: roof, windows, name, wheels, standing on a track */
+.rake { display: flex; gap: 4px; margin: 14px 0 0; padding: 0 0 12px; overflow-x: auto; list-style: none; background: linear-gradient(#94a3b8, #94a3b8) 0 68px / 100% 3px no-repeat local; }
+.rake li { --body: #64748b; position: relative; flex: 0 0 76px; height: 60px; margin-bottom: 11px; padding-top: 22px; border-radius: 7px 7px 3px 3px; border-top: 4px solid rgba(0, 0, 0, 0.25); box-sizing: border-box; color: white; text-align: center; line-height: 1.05;
+  background: repeating-linear-gradient(90deg, #e0f2fe 0 8px, transparent 8px 12px) 8px 5px / 60px 10px no-repeat var(--body); }
+.rake li::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: -8px; height: 10px; background: radial-gradient(circle, #cbd5e1 2px, #0f172a 2.5px 5px, transparent 5.5px) 0 0 / 12px 10px repeat-x; clip-path: polygon(0 0, 24px 0, 24px 100%, calc(100% - 24px) 100%, calc(100% - 24px) 0, 100% 0, 100% 100%, 0 100%); }
+.rake b { display: block; font-size: 0.78rem; }
+.rake small { font-size: 0.6rem; white-space: nowrap; }
+.rake .engine { --body: #b91c1c; flex-basis: 92px; border-radius: 24px 7px 3px 3px; background: linear-gradient(#e0f2fe, #e0f2fe) 14px 5px / 16px 10px no-repeat, linear-gradient(#fde047, #fde047) 0 18px / 100% 3px no-repeat var(--body); }
+.rake li:last-child.engine { border-radius: 7px 24px 3px 3px; }
+.rake .ac1 { --body: #7e22ce; }
+.rake .ac2 { --body: #be185d; }
+.rake .ac3 { --body: #1d4ed8; }
+.rake .ac3e { --body: #0e7490; }
+.rake .chair { --body: #0369a1; }
+.rake .sleeper { --body: #0f766e; }
+.rake .general { --body: #a16207; }
+.rake .pantry { --body: #c2410c; }
+.timeline { max-height: 560px; margin-top: 12px; padding: 0; overflow-y: auto; list-style: none; }
+.timeline li { display: grid; grid-template-columns: 74px 1fr 74px; gap: 12px; font-size: 0.8rem; color: #1e293b; }
+.timeline li > :last-child { text-align: right; }
+.timeline b { display: block; margin-top: 3px; }
+.timeline .day { position: sticky; top: 0; z-index: 1; margin-bottom: 12px; padding: 8px 0; background: #1e293b; color: white; font-weight: 600; text-align: center; border-radius: 6px; }
+.timeline .day :first-child { padding-left: 8px; text-align: left; }
+.timeline .day :last-child { padding-right: 8px; }
+.stop { position: relative; padding: 0 0 22px 22px; border-left: 6px solid #cbd5e1; }
+.stop::before { content: ''; position: absolute; left: -9px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: white; border: 3px solid #94a3b8; box-sizing: border-box; }
+.passed .stop { border-color: #2563eb; }
+.passed .stop::before { border-color: #1e3a8a; }
+.here .stop::before { background: #22c55e; border-color: #15803d; box-shadow: 0 0 0 5px #bbf7d0; }
+.stop span, .stop a { display: block; margin-top: 3px; color: #64748b; }
+.stop a { color: #1d4ed8; font-weight: 600; text-decoration: none; }
+.stop em { margin-left: 6px; color: #15803d; font-size: 0.72rem; font-style: normal; font-weight: 700; }
+.stop mark { padding: 1px 6px; border: 1px solid #cbd5e1; border-radius: 4px; background: #f8fafc; color: #1e293b; }

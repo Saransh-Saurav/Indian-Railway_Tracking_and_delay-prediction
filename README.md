@@ -20,6 +20,8 @@ A full-featured Indian Railway tracking web app with **PNR status checking**, **
 
 ### 📍 Live Running Status
 - Track any train's live running status
+- See planned and real times at every stop, for today or any run in the last 30 days
+- Coach order, food links (IRCTC eCatering) and a link to IRCTC's vacant berth charts
 - Search by train number or train name
 - See current position and delay information
 

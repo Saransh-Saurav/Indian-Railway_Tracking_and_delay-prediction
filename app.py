@@ -3,7 +3,7 @@ import requests
 from datetime import date, datetime, timedelta, timezone
 from threading import Lock
 
-from cachetools import TTLCache, cached
+from cachetools import TLRUCache, TTLCache, cached
 from flask import Flask, jsonify, render_template, request, send_from_directory
 from dotenv import load_dotenv
 
@@ -61,9 +61,16 @@ def trains_on(start, end, day):
     return rail_get(f"/trains/between/{start}/{end}?date={day}")
 
 
-@cached(TTLCache(maxsize=500, ttl=60), lock=Lock())
-def live_train(train_no):
-    return rail_get(f"/trains/{train_no}/live")
+def keep_until(key, reply, now):
+    """A finished run no longer changes, so it is kept for a day. A running train is kept for a minute."""
+    finished = reply.get("data", {}).get("status") == "completed"
+    return now + (86400 if finished else 60)
+
+
+@cached(TLRUCache(maxsize=500, ttu=keep_until), lock=Lock())
+def live_train(train_no, start_day=""):
+    """Status of the current run, or of the run that started on `start_day`."""
+    return rail_get(f"/trains/{train_no}/live" + (f"?date={start_day}" if start_day else ""))
 
 
 @app.errorhandler(requests.RequestException)
@@ -72,7 +79,7 @@ def api_failed(error):
     message = {
         401: "The API key was rejected. Check your .env file.",
         404: "No data found. Please check the number or station.",
-        422: "This train is not running right now.",
+        422: "This train is not running on that day, or has not started yet.",
         429: "The API request limit is used up. Please try again later.",
     }.get(status, "The railway data service is not responding. Please try again.")
     return jsonify({"error": message}), 502
@@ -183,9 +190,13 @@ def live_status():
     train_no = request.args.get("train", "").strip()
     if not train_no.isalnum():
         return jsonify({"error": "Please enter a train number."}), 400
+    start_day = request.args.get("date", "")
+    past_days = [(today_ist() - timedelta(days=n)).isoformat() for n in range(31)]
+    if start_day and start_day not in past_days:
+        return jsonify({"error": "Please choose a day in the last 30 days."}), 400
     if not RAILAPI_KEY:
         return jsonify({"error": "RAILAPI_KEY not configured."}), 500
-    return jsonify(live_train(train_no))
+    return jsonify(live_train(train_no, start_day))
 
 
 @app.route("/predict_delay")

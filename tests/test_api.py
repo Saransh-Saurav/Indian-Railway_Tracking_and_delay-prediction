@@ -55,6 +55,20 @@ def test_api_errors_are_clear_and_not_cached(api):
     assert get("/live_status?train=12301").status_code == 200
 
 
+def test_a_finished_run_is_remembered_longer_than_a_running_one():
+    assert web.keep_until(None, {"data": {"status": "completed"}}, 0) == 86400
+    assert web.keep_until(None, {"data": {"status": "running"}}, 0) == 60
+
+
+def test_past_runs_can_be_opened_for_30_days(api):
+    day = lambda back: (web.today_ist() - web.timedelta(days=back)).isoformat()
+    assert get(f"/live_status?train=12565&date={day(2)}").status_code == 200
+    assert api.calls[-1].endswith(f"/trains/12565/live?date={day(2)}")
+    for bad in (day(31), day(-1), "yesterday"):
+        assert get(f"/live_status?train=12565&date={bad}").status_code == 400
+    assert len(api.calls) == 1
+
+
 TOMORROW = (web.today_ist() + web.timedelta(days=1)).isoformat()
 
 
