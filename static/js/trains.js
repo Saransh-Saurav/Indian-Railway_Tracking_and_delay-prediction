@@ -8,7 +8,18 @@ function hasLeft(time, day) {
   return day === todayIST() && !!time && time < now;
 }
 
-function trainCard({ train, from, to, duration }, day) {
+// Official notices for the run that reaches this station on the travel day. The search works without them
+async function findNotices(day) {
+  const all = await loadNotices().catch(() => []);
+  return (number, dayAtStation) => {
+    const start = new Date(`${day}T12:00:00Z`);
+    start.setUTCDate(start.getUTCDate() - (dayAtStation || 1) + 1);
+    return all.find(n => n.train === number && n.day === start.toISOString().slice(0, 10));
+  };
+}
+
+function trainCard({ train, from, to, duration }, day, noticeFor) {
+  const notice = noticeFor(train.number, from.day);
   const days = (train.runDays || []).map(d => d[0].toUpperCase() + d.slice(1)).join(' · ');
   return `
     <div class="train-card">
@@ -16,6 +27,7 @@ function trainCard({ train, from, to, duration }, day) {
         <div class="tc-name">${train.name}</div>
         <div class="tc-tags">
           ${hasLeft(from.departure, day) ? '<span class="tc-left">Departure time passed</span>' : ''}
+          ${notice ? noticeTag(notice) : ''}
           ${train.type ? `<span class="tc-type">${train.type}</span>` : ''}
           <div class="tc-num">${train.number}</div>
         </div>
@@ -28,11 +40,17 @@ function trainCard({ train, from, to, duration }, day) {
         <span class="tc-time">${to.arrival || '—'}</span>
       </div>
       <div class="tc-days">${days}</div>
+      ${notice ? `<p class="late">${notice.text}</p>` : ''}
       <button class="tc-live" onclick="showTrainInfo('${train.number}')">● Live Status</button>
+      <button class="tc-live" onclick="showFares(this, '${train.number}', '${from.code}', '${to.code}', '${day}')">₹ Seats & fares</button>
+      <div class="tc-seats"></div>
     </div>`;
 }
 
-const trainList = (trains, day) => `<div class="train-list">${trains.map(t => trainCard(t, day)).join('')}</div>`;
+async function trainList(trains, day) {
+  const noticeFor = await findNotices(day);
+  return `<div class="train-list">${trains.map(t => trainCard(t, day, noticeFor)).join('')}</div>`;
+}
 
 // One heading per "from" station, with a closed row for each destination
 function alternativesHTML(options) {
@@ -57,7 +75,7 @@ async function openAlternative(row, day) {
   box.textContent = 'Checking trains…';
   try {
     const trains = await fetchTrains(row.dataset.from, row.dataset.to, day);
-    box.innerHTML = trains.length ? trainList(trains, day) : 'None of these trains run on this date.';
+    box.innerHTML = trains.length ? await trainList(trains, day) : 'None of these trains run on this date.';
   } catch (err) {
     delete row.dataset.loaded; // allow another try
     box.innerHTML = errBox('Error', err.message);
@@ -81,7 +99,8 @@ async function searchTrains() {
     ]);
     saveRecent('trains', `${$('fromInput').value} → ${$('toInput').value}`, ['fromInput', 'fromCode', 'toInput', 'toCode']);
     const count = trains.length ? `${trains.length} trains found` : 'No direct trains between these two stations on this date.';
-    return `<div class="results-count">${count}</div>${trainList(trains, day)}`
+    return `<div class="results-count">${count}</div>${await trainList(trains, day)}
+      <button class="btn-light" onclick="showTrips(this, '${from}', '${to}', '${day}')">🔀 Find trips with a change of train</button><div class="trips"></div>`
       + (options.length ? alternativesHTML(options) : '');
   });
   result.querySelectorAll('details').forEach(row => { row.ontoggle = () => openAlternative(row, day); });

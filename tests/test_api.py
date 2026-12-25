@@ -99,3 +99,29 @@ def test_forecast_errors(query, status):
 def test_forecast_changes_with_the_date():
     days = [web.date(2027, 1, 4) + web.timedelta(days=30 * i + i) for i in range(12)]
     assert len({web.forecast("12566", "CNB", day)["predicted_delay"] for day in days}) > 1
+
+
+@pytest.mark.parametrize("url", [
+    "/api/stations/CNB/board?hours=3", "/api/stations/C-B/board",
+    "/api/fares?train=12301&from=HWH", "/api/fares?train=../x&from=HWH&to=NDLS",
+    "/api/seats?train=12301&from=HWH&to=NDLS&class=3A&date=2020-01-01", "/api/connections?from=HWH&to=",
+])
+def test_wrong_details_never_reach_the_services(api, url):
+    assert get(url).status_code == 400
+    assert api.calls == []
+
+
+def test_seat_request_uses_the_date_style_of_the_service(monkeypatch):
+    asked = {}
+    monkeypatch.setattr(web, "irctc_get", lambda path, **details: asked.update(details, path=path) or {"availability": []})
+    assert get("/api/seats?train=12301&from=hwh&to=NDLS&class=3a&date=2099-01-31").json == []
+    assert asked == {"path": "/trains/12301/availability", "from": "HWH", "to": "NDLS", "class": "3A", "date": "31-01-2099"}
+
+
+def test_notices_are_shortened(monkeypatch):
+    train = {"trainNumber": "1", "trainName": "A", "startDate": "2026-12-25", "primaryType": "CANCELLED",
+             "exceptions": [{"message": "[Train is Cancelled]"}]}
+    monkeypatch.setattr("sources.rail_get", lambda path: {"data": {"trains": [train]}})
+    web.railway_notices.cache.clear()
+    assert get("/api/notices").json == [{"train": "1", "name": "A", "day": "2026-12-25", "kind": "CANCELLED", "text": "Train is Cancelled"}]
+    web.railway_notices.cache.clear()

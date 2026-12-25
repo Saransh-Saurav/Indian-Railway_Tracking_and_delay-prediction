@@ -17,6 +17,12 @@ A full-featured Indian Railway tracking web app with **PNR status checking**, **
 - Search trains between any two stations across India
 - Autocomplete station names with station codes
 - View train numbers, timings, and running days
+- Seats and fares for every class, and warnings on cancelled or diverted trains
+- Trips with a change of train, with the chance of making each connection
+
+### 🚉 Station Board and Cancelled Trains
+- Arrivals, departures and platforms at any station for the next 2 to 8 hours
+- Search all cancelled, diverted and rescheduled trains
 
 ### 📍 Live Running Status
 - Track any train's live running status
@@ -185,6 +191,9 @@ The `vercel.json` file handles all routing configuration automatically.
 | `/trains_between?from=NDLS&to=HWH&date=YYYY-MM-DD` | GET | Search trains between stations |
 | `/api/detective?train=12566&station=NDLS` | GET | AI investigation, one JSON line per step |
 | `/api/chart?train=12565&station=DBG` | GET | Vacant berths after charting |
+| `/api/stations/CNB/board?hours=2` | GET | Station board |
+| `/api/notices` | GET | Cancelled, diverted and rescheduled trains |
+| `/api/fares`, `/api/seats`, `/api/connections` | GET | Fares, seats and trips with a change |
 | `/live_status?train=12301` | GET | Get live running status |
 | `/predict_delay?train=12301&station=CNB&date=YYYY-MM-DD` | GET | Live delay today, or the ML forecast |
 | `/health` | GET | Health check |

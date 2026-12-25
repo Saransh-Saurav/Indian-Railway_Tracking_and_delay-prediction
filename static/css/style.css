@@ -924,3 +924,47 @@ input::placeholder {
 .working { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; color: #1e3a8a; font-size: 0.8rem; }
 .working .spinner { border-color: #bfdbfe; border-top-color: #2563eb; }
 @keyframes arrive { from { opacity: 0; transform: translateY(6px); } }
+
+@media (min-width: 521px) {
+  .tabs { flex-wrap: wrap; }
+  .tab-btn { flex: 1 1 22%; }
+}
+
+/* Station board */
+#boardHours { width: 100%; padding: 0.7rem; border: 1.5px solid #e2e8f0; border-radius: 10px; background: white; font: inherit; }
+.board { max-height: 560px; margin: 10px 0; padding: 0; overflow-y: auto; list-style: none; border-radius: 10px; background: white; color: #1e293b; font-size: 0.8rem; }
+.board li { display: grid; grid-template-columns: 48px 48px 1fr 54px; gap: 10px; align-items: start; padding: 10px; border-bottom: 1px solid #e2e8f0; }
+.board .day { position: sticky; top: 0; z-index: 1; background: #1e293b; color: white; font-weight: 600; }
+.board b, .board-train span { display: block; margin-top: 3px; }
+.board-train span { color: #64748b; font-size: 0.72rem; }
+.board mark { justify-self: center; min-width: 30px; padding: 5px; border: 2px solid #1e3a8a; border-radius: 7px; background: white; color: #1e3a8a; font-weight: 700; text-align: center; }
+.board mark.maybe { border-style: dotted; border-color: #94a3b8; color: #475569; }
+
+/* Cancelled and diverted trains */
+.notice { padding: 2px 6px; border-radius: 4px; background: #fef3c7; color: #92400e; font-size: 0.65rem; font-weight: 700; white-space: nowrap; }
+.notice.CANCELLED, .notice.PARTIALLY_CANCELLED { background: #fee2e2; color: #991b1b; }
+.train-card p { margin: 6px 0 0; font-size: 0.75rem; }
+.notice-kinds, .fares { display: flex; flex-wrap: wrap; gap: 6px; }
+.notice-kinds button, .fares button { padding: 7px 11px; border: 1.5px solid #cbd5e1; border-radius: 9px; background: white; color: #1e293b; font: 0.75rem 'Segoe UI', sans-serif; cursor: pointer; }
+.notice-kinds [aria-pressed="true"], .fares [aria-pressed="true"] { border-color: #2563eb; background: #dbeafe; }
+.notice-list { max-height: 520px; margin: 12px 0 0; padding: 0; overflow-y: auto; list-style: none; color: #1e293b; font-size: 0.8rem; }
+.notice-list li { margin-bottom: 6px; padding: 10px 12px; border-left: 4px solid #dc2626; border-radius: 8px; background: white; }
+.notice-list p { margin: 4px 0 0; color: #475569; }
+.notice-list small { color: #64748b; }
+
+/* Seats, fares and trips with a change */
+.tc-seats { color: #1e293b; font-size: 0.78rem; }
+.fares { margin: 10px 0; }
+.fares b { display: block; margin-top: 2px; font-size: 0.88rem; }
+.seats ul { display: flex; gap: 6px; margin: 0; padding: 0 0 6px; overflow-x: auto; list-style: none; }
+.seats li { flex: 0 0 auto; padding: 7px 10px; border-radius: 8px; background: #dcfce7; color: #14532d; font-weight: 600; }
+.seats li small { display: block; font-weight: 400; }
+.seats .WAITLIST, .seats .RAC { background: #fef3c7; color: #78350f; }
+.seats .REGRET { background: #f1f5f9; color: #475569; }
+.btn-light { width: 100%; margin-top: 12px; padding: 0.7rem; border: 1.5px dashed #2563eb; border-radius: 10px; background: #eff6ff; color: #1d4ed8; font: 600 0.85rem 'Segoe UI', sans-serif; cursor: pointer; }
+.trips { display: grid; gap: 10px; margin-top: 10px; color: #1e293b; font-size: 0.8rem; line-height: 1.6; }
+.trip { cursor: default; }
+.leg { padding-left: 12px; border-left: 3px solid #2563eb; }
+.leg strong { display: block; }
+.change { margin: 8px 0; padding: 7px 10px; border-radius: 7px; background: #f8fafc; }
+.fares .spinner, .btn-light .spinner, .tc-live .spinner { display: inline-block; border-color: #bfdbfe; border-top-color: #2563eb; }

@@ -13,7 +13,7 @@ from delays import STOPS, delay_status, forecast, live_delay
 from detective import solve
 from railmap import TIMETABLE, route_line, trains_at, trains_now
 from search import STATIONS, TRAINS, search
-from sources import rail_get, vacant_berths
+from sources import connections, irctc_get, rail_get, railway_notices, vacant_berths
 
 STATION_NAMES = {s["code"]: s["name"] for s in STATIONS}
 TRAINS_BY_CODE = {t["code"]: t for t in TRAINS}
@@ -190,6 +190,49 @@ def live_status():
     if not RAILAPI_KEY:
         return jsonify({"error": "RAILAPI_KEY not configured."}), 500
     return jsonify(live_train(train_no, start_day))
+
+
+@app.route("/api/notices")
+def notices():
+    return jsonify(railway_notices())
+
+
+@app.route("/api/stations/<code>/board")
+def station_board(code):
+    hours = request.args.get("hours", "2")
+    if not code.isalnum() or hours not in ("2", "4", "8"):
+        return jsonify({"error": "Please choose a station and 2, 4 or 8 hours."}), 400
+    return jsonify(irctc_get(f"/live/station/{code.upper()}", hours=int(hours))["trains"])
+
+
+def trip_details():
+    """(details, None) for the train, stations and class in the address, or (None, error)."""
+    found = {name: request.args.get(name, "").upper() for name in ("train", "from", "to", "class") if name in request.args}
+    if len({"from", "to"} & set(found)) < 2 or not all(value.isalnum() for value in found.values()):
+        return None, (jsonify({"error": "Please choose both stations."}), 400)
+    return found, None
+
+
+@app.route("/api/fares")
+def fares():
+    trip, error = trip_details()
+    return error or jsonify(irctc_get(f"/trains/{trip.pop('train', '')}/fare", **{**trip, "class": "all"})["fares"])
+
+
+@app.route("/api/seats")
+def seats():
+    trip, error = trip_details()
+    day, bad_day = parse_day()
+    if error or bad_day:
+        return error or bad_day
+    return jsonify(irctc_get(f"/trains/{trip.pop('train', '')}/availability", **trip, date=f"{day:%d-%m-%Y}")["availability"])
+
+
+@app.route("/api/connections")
+def trips_with_changes():
+    trip, error = trip_details()
+    day, bad_day = parse_day()
+    return error or bad_day or jsonify(connections(trip["from"], trip["to"], day.isoformat()))
 
 
 @app.route("/api/chart")

@@ -47,6 +47,19 @@
             </svg>
             Live Status
           </button>
+          <button class="tab-btn" onclick="switchTab('station')">
+            <svg viewBox="0 0 24 24">
+              <rect x="3" y="4" width="18" height="12" rx="2" />
+              <path d="M7 8h10M7 12h6M12 16v5" />
+            </svg>
+            Station Board
+          </button>
+          <button class="tab-btn" onclick="switchTab('notices')">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 3L2 20h20L12 3zM12 10v4M12 17h.01" />
+            </svg>
+            Cancelled
+          </button>
           <button class="tab-btn" id="delay-tab-btn" onclick="switchTab('delay')">
             <svg viewBox="0 0 24 24">
               <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
@@ -132,6 +145,41 @@
               Get Live Status
             </button>
             <div id="live-result"></div>
+          </div>
+        </div>
+
+        <!-- STATION BOARD TAB -->
+        <div id="tab-station" class="tab-content">
+          <div class="card">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="boardStationInput">Station</label>
+                <input type="text" id="boardStationInput" placeholder="e.g. Kanpur Central" autocomplete="off" />
+                <div class="autocomplete-list" id="boardStationList" style="display:none;"></div>
+                <input type="hidden" id="boardStationCode" />
+              </div>
+              <div class="form-group">
+                <label for="boardHours">Trains in the next</label>
+                <select id="boardHours">
+                  <option value="2">2 hours</option>
+                  <option value="4">4 hours</option>
+                  <option value="8">8 hours</option>
+                </select>
+              </div>
+            </div>
+            <button class="btn" id="boardBtn" onclick="showBoard()">Show Board</button>
+            <div id="board-result"></div>
+          </div>
+        </div>
+
+        <!-- CANCELLED AND DIVERTED TAB -->
+        <div id="tab-notices" class="tab-content">
+          <div class="card">
+            <div class="form-group">
+              <label for="noticeSearch">Find a train in the official notices</label>
+              <input type="text" id="noticeSearch" placeholder="Train number or name" autocomplete="off" />
+            </div>
+            <div id="notice-result"></div>
           </div>
         </div>
 
@@ -224,9 +272,12 @@
 
   <script src="{{ url_for('static', filename='js/common.js') }}"></script>
   <script src="{{ url_for('static', filename='js/pnr.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/notices.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/seats.js') }}"></script>
   <script src="{{ url_for('static', filename='js/trains.js') }}"></script>
   <script src="{{ url_for('static', filename='js/berths.js') }}"></script>
   <script src="{{ url_for('static', filename='js/live.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/station.js') }}"></script>
   <script src="{{ url_for('static', filename='js/detective.js') }}"></script>
   <script src="{{ url_for('static', filename='js/delay.js') }}"></script>
   <script src="{{ url_for('static', filename='js/recent.js') }}"></script>

@@ -86,7 +86,7 @@ def check_weather(case):
 
 def check_notices(case):
     trains = [case.train] + RAKES.get(case.train, [])[:1]
-    found = [f"{t} (started {day}): {text}" for t in trains for day, text in railway_notices().get(t, [])]
+    found = [f"{n['train']} (starting {n['day']}): {n['text']}." for n in railway_notices() if n["train"] in trains]
     return " ".join(found) or "No cancellation, diversion or rescheduling notice for this train.", None
 
 

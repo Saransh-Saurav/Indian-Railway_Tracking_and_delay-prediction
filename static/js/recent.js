@@ -1,7 +1,7 @@
 // Recent searches are kept in this browser only (localStorage), never sent to the server
 const RECENT_KEY = 'recentSearches';
-const ACTIONS = { pnr: checkPNR, trains: searchTrains, live: checkLiveStatus, delay: predictDelay };
-const TAB_NAMES = { pnr: 'PNR status', trains: 'Train search', live: 'Live status', delay: 'Delay forecast' };
+const ACTIONS = { pnr: checkPNR, trains: searchTrains, live: checkLiveStatus, station: showBoard, delay: predictDelay };
+const TAB_NAMES = { pnr: 'PNR status', trains: 'Train search', live: 'Live status', station: 'Station board', delay: 'Delay forecast' };
 
 const route = (from, fromName, to, toName) => ({
   tab: 'trains', title: `${fromName} → ${toName}`,

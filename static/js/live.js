@@ -1,6 +1,4 @@
 // Live status tab: each stop with its planned time and, below it, the real one
-const dayOf = (iso, options) => new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', ...options });
-
 // Planned time, then the real time in green or red. For stops still ahead: planned time plus today's delay
 function timeCell(planned, actual, late, ahead) {
   if (!planned) return '<div></div>';

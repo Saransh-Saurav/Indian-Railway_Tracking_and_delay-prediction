@@ -6,6 +6,7 @@ autocomplete('fromInput', 'fromList', '/api/stations', { codeId: 'fromCode' });
 autocomplete('toInput', 'toList', '/api/stations', { codeId: 'toCode' });
 autocomplete('delayStationInput', 'delayStationList', '/api/stations', { codeId: 'delayStationCode', label: s => `${s.name} (${s.code})` });
 autocomplete('delayTrainInput', 'delayTrainList', '/api/trains', { codeId: 'delayTrainNo', label: trainLabel });
+autocomplete('boardStationInput', 'boardStationList', '/api/stations', { codeId: 'boardStationCode', onPick: () => showBoard() });
 autocomplete('detectiveTrainInput', 'detectiveTrainList', '/api/trains', { label: trainLabel });
 autocomplete('detectiveStationInput', 'detectiveStationList', '/api/stations', { codeId: 'detectiveStationCode' });
 autocomplete('liveTrainInput', 'liveTrainList', '/api/trains', { label: trainLabel, onPick: () => checkLiveStatus() });

@@ -7,6 +7,8 @@ const formatTime = iso => iso
   ? new Date(iso).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true })
   : '—';
 
+const dayOf = (day, options) => new Date(day).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', ...options });
+
 const escapeHTML = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 function errBox(title, msg) {
@@ -39,7 +41,8 @@ async function run(button, result, label, task) {
 }
 
 function switchTab(tab) {
-  const tabs = ['pnr', 'trains', 'live', 'delay', 'detective'];
+  const tabs = ['pnr', 'trains', 'live', 'station', 'notices', 'delay', 'detective'];
   document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', tabs[i] === tab));
   tabs.forEach(t => $('tab-' + t).classList.toggle('active', t === tab));
+  if (tab === 'notices') showNotices();
 }
