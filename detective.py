@@ -116,7 +116,7 @@ INVESTIGATORS = {
 def investigate(name, case):
     try:
         finding, delay = INVESTIGATORS[name][0](case) if name in INVESTIGATORS else check_train(case)
-    except (requests.RequestException, KeyError, ValueError):
+    except (requests.RequestException, LookupError, TypeError, ValueError):
         finding, delay = "This could not be checked right now.", None
     return {"agent": name, "text": finding, "delay": delay}
 

@@ -69,7 +69,7 @@ def advise(alert, case, delay, cancelled, already, now):
     for kind in teams_needed(alert, case, delay, cancelled):
         try:
             text = kind not in already and TEAMS[kind](alert, case, now)
-        except (requests.RequestException, KeyError, ValueError) as problem:
+        except (requests.RequestException, LookupError, TypeError, ValueError) as problem:
             logging.warning("The %s team could not help with alert %s: %r", kind, alert["id"], problem)
             continue
         if text:

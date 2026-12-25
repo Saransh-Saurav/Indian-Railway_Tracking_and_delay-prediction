@@ -46,7 +46,7 @@ The screens show sample data, except the map.
 
 ### 🧭 AI Planner
 - Say what matters in your own words ("exam at 10 am, old mother, under ₹2000") and a team of AI agents picks a train and a backup
-- Judges arrival with the ML forecast, checks seats and fares, and looks a day earlier when nothing is safe
+- Judges arrival with the ML forecast, checks seats and fares, looks a day earlier when nothing is safe, and tries nearby stations when every train is full
 - A Critic agent attacks the plan, and code removes every trip that breaks your rules before the AI can choose it
 
 ### 🛡️ Sign In and Journey Guardian
@@ -231,7 +231,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-153 checks, with stand-ins for the outside services, so they are free and work offline. The account tests also run on PostgreSQL when `TEST_POSTGRES_URL` holds the address of a test server, and are skipped otherwise.
+163 checks, with stand-ins for the outside services, so they are free and work offline. The account tests also run on PostgreSQL when `TEST_POSTGRES_URL` holds the address of a test server, and are skipped otherwise.
 
 ---
 

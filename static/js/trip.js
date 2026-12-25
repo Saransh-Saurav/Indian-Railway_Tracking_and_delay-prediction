@@ -36,6 +36,7 @@ async function planTrip() {
 async function alertFor(train, station, day, destination) {
   $('alertTrainInput').value = train;
   $('alertDate').value = day;
+  $('alertLimit').value = ''; // it belonged to another journey
   switchTab('journeys');
   await loadAlertStops({ code: train }).catch(() => {}); // a new train may be missing from our timetable
   $('alertStation').value = station;

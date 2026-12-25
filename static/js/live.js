@@ -71,7 +71,8 @@ async function checkLiveStatus(day = '') {
   await run($('liveBtn'), result, 'Finding your train', async () => {
     const { data } = await getJSON(`/live_status?train=${trainNo}&date=${day}`);
     saveRecent('live', `Train ${input}`, ['liveTrainInput']);
-    const { train = {}, route = [], currentLocation: now = {}, delayMinutes: delay = 0, status, startDate } = data;
+    const { train = {}, route = [], delayMinutes: delay = 0, status, startDate } = data;
+    const now = data.currentLocation || {}; // empty before the train starts
     const running = status !== 'completed';
     const stops = route.filter(s => s.isHalt || (running && s.stationCode === now.stationCode));
 
@@ -85,6 +86,7 @@ async function checkLiveStatus(day = '') {
 
     const place = await findStation(now.stationCode || '');
     const next = running && stops.find(s => s.status === 'upcoming' && s.stationCode !== now.stationCode);
+    const nextTime = next && (next.scheduledArrival || next.scheduledDeparture); // the first station has no arrival
     const end = stops.at(-1) || {};
     const number = train.number || trainNo;
     try {
@@ -100,10 +102,10 @@ async function checkLiveStatus(day = '') {
         <div>
           <p>${number} ${train.name || ''}</p>
           <h2>${delay > 0 ? `${delay} minute${delay > 1 ? 's' : ''} late` : 'On time'}</h2>
-          ${next ? `<p>Next stop ${next.stationName}, planned at ${formatTime(next.scheduledArrival)}.</p>` : ''}
+          ${next ? `<p>Next stop ${next.stationName}, planned at ${formatTime(nextTime)}.</p>` : ''}
           <div class="plan-actions">${dayCalendar(startDate, train.runDays)}
-            ${next ? `<button class="btn light" onclick="investigate('${number}', '${next.stationCode}', '${next.scheduledArrival.slice(0, 10)}')">${delay > 0 ? 'Why is it late?' : 'Will it stay on time?'}</button>
-            <button class="btn yellow" onclick="alertFor('${number}', '${next.stationCode}', '${next.scheduledArrival.slice(0, 10)}')">Guard this journey</button>` : ''}</div>
+            ${next ? `<button class="btn light" onclick="investigate('${number}', '${next.stationCode}', '${nextTime.slice(0, 10)}')">${delay > 0 ? 'Why is it late?' : 'Will it stay on time?'}</button>
+            <button class="btn yellow" onclick="alertFor('${number}', '${next.stationCode}', '${nextTime.slice(0, 10)}')">Guard this journey</button>` : ''}</div>
         </div>
         <div class="post"><div><span lang="hi">${place.hindi || ''}</span><strong>${now.stationName || '—'}</strong>
           <small>${running ? 'near here' : 'journey finished'}, updated ${data.lastUpdatedAt ? formatTime(data.lastUpdatedAt) : '—'}</small></div></div>

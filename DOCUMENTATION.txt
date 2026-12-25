@@ -451,9 +451,11 @@ always shows the facts below them. If nothing fits, the page still shows the bes
 Limits of the feature. The free seat service allows 10 requests a minute and each
 train needs 2, so only the best 3 trains are checked, plus up to 2 for each extra
 search. When a low price matters, ordinary trains are checked before Vande Bharat,
-Rajdhani, Shatabdi, Duronto and Tejas trains. A train that the seat
+Rajdhani, Shatabdi, Duronto, Tejas and Garib Rath trains. When every checked train is
+full, the team also looks at the other stations of both cities, using the stored
+timetable. If the seat limit is reached, it waits up to a minute and continues. A train that the seat
 service does not know is replaced by the next one. For a full train, the plan names the
-next day with free seats. A second plan within a minute may say that seats could not be checked. The
+next day with free seats. Even so, a second plan within a minute may say that seats could not be checked. The
 Planner does not book tickets.
 
 The buttons in the plan fill in the Journey Guardian form or start the AI Detective. The
@@ -718,7 +720,7 @@ Files: vercel.json, requirements.txt, .python-version, database.py, accounts.py
 
 20. TESTING
 
-The project has 153 automated checks. They confirm, among other things, that:
+The project has 163 automated checks. They confirm, among other things, that:
 
    - common searches and old station names find the right place
    - every station code in the city groups is real

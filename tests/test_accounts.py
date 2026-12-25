@@ -94,7 +94,8 @@ def test_users_cannot_see_or_delete_the_alerts_of_others():
 
 @pytest.mark.parametrize("changes", [{"station": "MAS"}, {"train": "1"}, {"date": "2026-12-24"}, {"date": "soon"},
                                      {"destination": "NDLS"}, {"destination": "MAS"}, {"be_there_by": "2026-12-26T10:00"},
-                                     {"destination": "CNB", "be_there_by": "later"}])
+                                     {"destination": "CNB", "be_there_by": "later"},
+                                     {"destination": "CNB", "be_there_by": "1999-01-01T00:00"}])
 def test_impossible_alerts_are_refused(changes):
     assert add(visitor("asha"), **changes).status_code == 400
 
@@ -184,3 +185,17 @@ def test_supabase_does_not_show_the_tables_to_the_public():
         with database.connect() as link:
             closed = link.execute("SELECT relname FROM pg_class WHERE relrowsecurity AND relnamespace = 'railway_test'::regnamespace").fetchall()
         assert {table["relname"] for table in closed} == {"users", "alerts", "events"}
+
+
+def test_strange_requests_do_not_stop_the_server():
+    asha = visitor("asha")
+    assert asha.post("/api/alerts", json=["x"]).status_code == 400
+    assert asha.delete("/api/alerts/99999999999999999999").status_code == 404
+
+
+def test_an_alert_can_be_changed_when_the_list_is_full(monkeypatch):
+    monkeypatch.setattr(accounts, "MAX_ALERTS", 1)
+    asha = visitor("asha")
+    add(asha)
+    assert add(asha, destination="CNB").status_code == 201
+    assert add(asha, date="2026-12-26").status_code == 400

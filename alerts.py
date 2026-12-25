@@ -120,7 +120,7 @@ def check_all(now):
     for alert in due:
         try:
             check(alert, now)
-        except (requests.RequestException, smtplib.SMTPException, OSError, KeyError, ValueError) as problem:
+        except (requests.RequestException, smtplib.SMTPException, OSError, LookupError, TypeError, ValueError) as problem:
             logging.warning("Alert %s was not checked: %r", alert["id"], problem)
         time.sleep(20 if len(due) > 1 else 0)  # the live data service allows 10 requests a minute
     return len(due)

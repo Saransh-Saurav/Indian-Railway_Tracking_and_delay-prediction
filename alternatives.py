@@ -17,7 +17,7 @@ CITY_GROUPS = [g.split() for g in (
 )]
 
 
-def _nearby(code):
+def city_stations(code):
     """The chosen station first, then the rest of its city."""
     group = next((g for g in CITY_GROUPS if code in g), [])
     return [code] + [c for c in group if c != code]
@@ -25,7 +25,7 @@ def _nearby(code):
 
 def alternatives(schedule, start, end):
     """Return [(from, to, number of trains)] for other station pairs in the same two cities."""
-    starts, ends = _nearby(start), _nearby(end)
+    starts, ends = city_stations(start), city_stations(end)
     best, count = set(), Counter()
     for stops in schedule.values():
         pairs = [(a, b) for a in starts for b in ends

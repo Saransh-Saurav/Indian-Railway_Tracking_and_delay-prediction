@@ -10,23 +10,25 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 from itertools import pairwise
+from time import sleep
 
 import requests
 
-from alternatives import alternatives
-from delays import STOPS, forecast
+from alternatives import city_stations
+from delays import forecast
 from detective import Case, ask, shape
-from railmap import TIMETABLE
-from search import STATIONS
+from railmap import RUNNING, TIMETABLE
+from search import STATIONS, TRAINS
 from sources import connections, fares, railway_notices, seats, trains_on
 
 STATION_NAMES = {s["code"]: s["name"] for s in STATIONS}
+TRAIN_NAMES = {t["code"]: t["name"] for t in TRAINS}
 REJECTED = "the seat service does not know this train on this route and day"
 EXIT_TIME = timedelta(minutes=60)  # from the train to a place in the city
 RISKS = ["safe", "no time limit", "unknown", "risky", "too late"]  # best first
 CLASSES = {"low price": "SL 2S 3E 3A CC 2A 1A EC", "comfort": "2A 1A EC 3A CC 3E SL 2S"}
 USUAL_CLASSES = "3A CC 3E SL 2S 2A EC 1A"
-COSTLY = ("Vande Bharat", "Rajdhani", "Shatabdi", "Duronto", "Tejas")  # about ₹2 or more for each km
+COSTLY = ("Vande Bharat", "Rajdhani", "Shatabdi", "Duronto", "Tejas", "Garib Rath", "RAJ", "SHT", "PRM", "T18", "GRB")  # AC only, no sleeper class
 
 
 @dataclass
@@ -39,6 +41,7 @@ class Trip:
     cost: str = ""  # stays empty when seats could not be checked
     broken: list = field(default_factory=list)  # rules of the passenger that this trip breaks
     warnings: list = field(default_factory=list)
+    busy: int = 0  # seconds until the seat service answers again
 
     def __post_init__(self):
         self.leave, self.arrive = self.legs[0]["leave"], self.legs[-1]["arrive"]
@@ -65,7 +68,7 @@ def is_night(moment):
 def make_leg(train, start, end, leave, minutes):
     return {"train": train["number"], "name": train["name"], "from": start["code"], "from_name": start["name"],
             "to": end["code"], "to_name": end["name"], "leave": leave, "arrive": leave + timedelta(minutes=minutes),
-            "km": train.get("km", 0), "costly": train.get("type", "").startswith(COSTLY)}
+            "km": train.get("km", 0), "costly": train.get("type", "").startswith(COSTLY) and not train["name"].startswith("Amrit")}
 
 
 def direct(start, end, day):
@@ -74,10 +77,21 @@ def direct(start, end, day):
 
 
 def nearby(start, end, day):
-    pairs = alternatives(STOPS, start, end)
-    trips = direct(*max(pairs, key=lambda p: p[2])[:2], day) if pairs else []
-    for trip in trips:
-        trip.warnings.append(f"this train runs from {trip.legs[0]['from_name']} to {trip.legs[0]['to_name']}, near the stations you asked for")
+    """Trains between other stations of the two cities. They come from our own timetable, which costs no requests."""
+    trips = []
+    for train, (kind, days) in RUNNING.items():
+        stops = {code: (arrive, depart, km) for code, arrive, depart, km in TIMETABLE[train]}
+        pairs = [(a, b) for a in city_stations(start) for b in city_stations(end)
+                 if a in stops and b in stops and stops[a][1] is not None and stops[b][0] is not None and stops[a][1] < stops[b][0]]
+        if not pairs or pairs[0] == (start, end):  # the direct search already has these
+            continue
+        (a, b), midnight = pairs[0], datetime.combine(day, time())
+        leave, arrive = stops[a][1], stops[b][0]
+        if (day - timedelta(days=leave // 1440)).weekday() in days:
+            place = [{"code": code, "name": STATION_NAMES.get(code, code).title()} for code in (a, b)]
+            trips.append(Trip([make_leg({"number": train, "name": TRAIN_NAMES.get(train, "").title(), "type": kind, "km": stops[b][2] - stops[a][2]},
+                                        *place, midnight + timedelta(minutes=leave % 1440), arrive - leave)]))
+            trips[-1].warnings.append(f"this train runs from {place[0]['name']} to {place[1]['name']}, near the stations you asked for. Check its times on IRCTC")
     return trips
 
 
@@ -164,6 +178,7 @@ def wants_cheap(wish, km):
 
 def judge_cost(trip, wish):
     """Fare and seats of the class that suits the passenger. Uses 2 requests for each train."""
+    trip.busy = 0
     order = CLASSES.get(wish["priority"], USUAL_CLASSES).split()
     total, parts = 0, []
     try:
@@ -191,10 +206,13 @@ def judge_cost(trip, wish):
             parts.append(chosen + (f" on {leg['train']}" if len(trip.legs) > 1 else "") + f": {price}, {status}")
     except (requests.RequestException, KeyError, IndexError, StopIteration) as problem:
         status = getattr(getattr(problem, "response", None), "status_code", None)
+        trip.warnings = [w for w in trip.warnings if "waiting list" not in w]  # of a first leg, when the second one failed
         if status in (400, 404):
             trip.broken.append(REJECTED)
+        elif status == 429:
+            trip.busy = min(int(problem.response.headers.get("RateLimit-Reset", 60)), 60) + 1
         else:
-            trip.warnings.append("seats and fares could not be checked" + (", as the free seat service is busy. Try again in a minute" if status == 429 else ""))
+            trip.warnings.append("seats and fares could not be checked")
         return
     trip.cost = "; ".join(parts) + "."
     if wish["max_fare"] and total > wish["max_fare"]:
@@ -210,7 +228,8 @@ LISTENER = ("You read what an Indian train passenger needs, in any language, and
             "summary is one short, simple English sentence about what they need, spoken to them as 'you'. ")
 PLANNER = ("You are the planner of a team that chooses a train for an Indian passenger. Use only the facts you are given, and never invent one. "
            "The time limit matters most, then a seat that can really be had, then what the passenger said is important. "
-           "The backup should still work if the first choice fails. "
+           "A free seat near the passenger's station beats a waiting list. "
+           "The backup should still work if the first choice fails, so it is another trip. "
            "The reason is one or two short, simple sentences to the passenger. It names the trip you choose and the facts of that trip that decided it. ")
 CRITIC = ("You are a critic who protects the passenger from a bad plan. Attack the planner's choice, using only the facts. "
           "Look for an arrival close to the time limit, a waiting list, a tight change of train, travel marked as 'at night' that would be hard "
@@ -276,11 +295,14 @@ def plan(start, end, day, words, skip, now):
     replaced = timetabled({"train": skip, "from": start, "leave": datetime.combine(day, time())})
     wish["near"] = replaced and replaced.planned
     yield {"agent": "listener", "text": wish_text(wish)}
-    board, left = [], [s for s in SEARCHES if s != "direct trains" and not (s == "a day earlier" and day <= now.date())
+    waited = False
+    # Leaving a day earlier helps only against a time limit
+    board, left = [], [s for s in SEARCHES if s != "direct trains" and not (s == "a day earlier" and (day <= now.date() or not wish["need_by"]))
                        and not (s == "a change of train" and wish["avoid_changes"])]
 
     def check(found, most):
         """The Risk agent judges every trip, and the Comfort agent the best few (the seat service allows 10 requests a minute)."""
+        nonlocal waited
         for trip in found:
             judge_arrival(trip, wish["need_by"])
         # Only a few trains can be checked, so a cheap trip must not lose its place to a fast but costly train
@@ -289,12 +311,21 @@ def plan(start, end, day, words, skip, now):
                                   else t.late if wish["priority"] == "arrive on time" else t.minutes))
         late = sum(t.risk == "too late" for t in found)
         notes = [f"{late} of {len(found)} would arrive too late."] * bool(late) \
-            + [f"Cheaper kinds of train come first. {len(costly)} costly ones, such as Rajdhani, come last."] * bool(costly)
+            + [f"Trains with cheaper classes come first. {len(costly)} AC-only trains, such as Rajdhani, come last."] * bool(costly)
         best, others = found[:most], found[most:]
         while best:
             yield {"agent": "risk", "text": "\n".join([f"{t.id}: {t.arrival}" for t in best] + notes)}
             with ThreadPoolExecutor() as pool:
                 list(pool.map(lambda trip: judge_cost(trip, wish), best))
+            busy = [t for t in best if t.busy]
+            if busy and not waited:
+                waited = True
+                yield {"agent": "comfort", "text": f"The free seat service allows 10 requests a minute. Waiting {max(t.busy for t in busy)} seconds to check the rest."}
+                sleep(max(t.busy for t in busy))
+                list(map(lambda trip: judge_cost(trip, wish), busy))
+            for trip in busy:
+                if trip.busy:
+                    trip.warnings.append("seats and fares could not be checked, as the free seat service is busy. Try again in a minute")
             yield {"agent": "comfort", "text": "\n".join(f"{t.id}: {t.cost or 'could not be checked'}" for t in best)}
             board.extend(best)
             # The next trains replace those the seat service does not know, but only once, because of its limit
@@ -307,7 +338,7 @@ def plan(start, end, day, words, skip, now):
         except (requests.RequestException, KeyError):
             found = []
         yield {"agent": "route", "text": f"Also looked for {kind}: {len(found)} found."}
-        yield from check(found, 1 if trips and kind == "a change of train" else 2)
+        yield from check(found, 1 if trips and kind == "a change of train" else 3 if kind == "nearby stations" else 2)
 
     yield from check(trips, 3)
     if not board:
@@ -315,6 +346,8 @@ def plan(start, end, day, words, skip, now):
             yield from look(kind)
     elif wish["need_by"] and "safe" not in [t.risk for t in board] and "a day earlier" in left:
         yield from look("a day earlier")  # never left to chance
+    elif all(t.broken or t.waiting for t in board):
+        yield from look("nearby stations")  # another station may still have seats
     if not board:
         yield {"error": "No trains were found for this trip. Please try another date or station."}
         return
@@ -326,7 +359,10 @@ def plan(start, end, day, words, skip, now):
                  or not any(s.risk == "safe" and s.waiting <= t.waiting for s in allowed.values())]
         facts = f"The passenger: {wish_text(wish)}\nTrips:\n" + "\n".join(f"- {t}" for t in board)
         choice = ask(PLANNER, facts + extra, shape(reason=str, choice=first, backup=[*allowed, "none"]))
-        return allowed[choice["choice"]], allowed.get(choice["backup"]), choice["reason"], facts
+        backup = choice["backup"]
+        if backup == choice["choice"]:  # the AI sometimes names the same trip twice
+            backup = next((name for name in allowed if name != backup), None)
+        return allowed[choice["choice"]], allowed.get(backup), choice["reason"], facts
 
     trip, backup, reason, facts = decide()
     yield {"agent": "planner", "text": f"I would take {trip.id}. {reason}"}

@@ -50,6 +50,7 @@ def team(monkeypatch):
     monkeypatch.setattr(trip, "forecast", lambda train, station, day: dict(zip(("predicted_delay", "bad_day"), answers["late"].get(train, (10, 60)))))
     monkeypatch.setattr(trip, "fares", lambda *a: [{"class": "3A", "totalFare": 1400}, {"class": "SL", "totalFare": 500}])
     monkeypatch.setattr(trip, "seats", seats)
+    monkeypatch.setattr(trip, "sleep", lambda seconds: answers.update(waited=seconds))
     return answers
 
 
@@ -212,3 +213,35 @@ def test_a_train_the_seat_service_rejects_is_replaced_once(team, monkeypatch):
     steps = plan()
     assert [s["agent"] for s in steps].count("comfort") == 2
     assert team["options"][0] == ["12560 on 27 Dec"]
+
+
+def test_a_busy_seat_service_is_asked_again_after_a_minute(team, monkeypatch):
+    monkeypatch.setattr(trip, "fares", lambda *_: [{"class": "SL", "totalFare": 300}] if team.get("waited") else refuse(429))
+    assert "SL: ₹300, AVAILABLE" in plan()[-1]["choice"]["cost"]
+    assert team["waited"] == 61
+
+
+def test_full_trains_make_the_team_look_at_nearby_stations(team):
+    team["wish"]["arrive_by"] = ""
+    team["seats"] = dict.fromkeys(SHORT, ("WAITLIST", "GNWL 84/WL 36"))
+    steps = plan()
+    assert any("nearby stations" in s.get("text", "") for s in steps)
+    assert team["options"][0][0][:5] in SHORT and len(team["options"][0]) == 6
+
+
+def test_nearby_trains_come_from_our_timetable_and_run_that_day():
+    trips = trip.nearby("NDLS", "CNB", DAY)
+    legs = {t.legs[0]["train"]: t.legs[0] for t in trips}
+    assert (legs["20434"]["from"], legs["20434"]["to"]) == ("DLI", "GOY")
+    assert all((leg["from"], leg["to"]) != ("NDLS", "CNB") and leg["leave"].date() == DAY < leg["arrive"].date() or leg["leave"] < leg["arrive"] for leg in legs.values())
+    assert "15134" not in legs  # does not run on a Sunday
+
+
+def test_the_backup_is_another_trip_and_no_day_earlier_without_a_limit(team, monkeypatch):
+    team["wish"]["arrive_by"] = ""
+    asked, ask = [], trip.ask
+    monkeypatch.setattr(trip, "ask", lambda role, text, form: asked.append(form) or ({"choice": (o := form["properties"]["choice"]["enum"])[0], "backup": o[0], "reason": ""}
+                                                                                     if form["required"][0] == "reason" else ask(role, text, form)))
+    last = plan()[-1]
+    assert last["backup"]["legs"][0]["train"] != last["choice"]["legs"][0]["train"]
+    assert "a day earlier" not in str(asked)

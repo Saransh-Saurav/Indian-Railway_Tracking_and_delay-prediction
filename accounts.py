@@ -116,11 +116,13 @@ def add_alert():
     if not mail_ready():
         return jsonify({"error": "This server cannot send emails yet, so the alert was not saved."}), 503
     wanted = request.get_json()
+    if not isinstance(wanted, dict):
+        return jsonify({"error": "The journey is not valid."}), 400
     train, station, destination = (str(wanted.get(name) or "") for name in ("train", "station", "destination"))
     now = now_in_india()
     try:
         day = now.fromisoformat(str(wanted.get("date", ""))).date()
-        limit = now.fromisoformat(wanted["be_there_by"]).isoformat() if wanted.get("be_there_by") else None
+        limit = now.fromisoformat(wanted["be_there_by"]).replace(tzinfo=None).isoformat() if wanted.get("be_there_by") else None
     except (ValueError, TypeError):
         return jsonify({"error": "The date is not valid."}), 400
     stops = [stop[0] for stop in TIMETABLE.get(train, [])]
@@ -132,9 +134,13 @@ def add_alert():
         return jsonify({"error": "Please also choose where you get off."}), 400
     if not now.date() <= day <= now.date() + timedelta(days=120):
         return jsonify({"error": "Please choose a day in the next 120 days."}), 400
-    check = max(now, first_check(Case(train, station, day)))
+    case = Case(train, station, day)
+    if limit and limit <= case.planned.isoformat():
+        return jsonify({"error": "You must be there before the train leaves. Please choose a later time."}), 400
+    check = max(now, first_check(case))
     with database() as db:
-        count = db.execute("SELECT COUNT(*) AS total FROM alerts WHERE user_id = ?", [session["user_id"]]).fetchone()["total"]
+        count = db.execute("SELECT COUNT(*) AS total FROM alerts WHERE user_id = ? AND NOT (train = ? AND station = ? AND day = ?)",
+                           [session["user_id"], train, station, day.isoformat()]).fetchone()["total"]  # changing an old alert is always allowed
         if count >= MAX_ALERTS:
             return jsonify({"error": f"You can have {MAX_ALERTS} alerts. Please delete one first."}), 400
         db.execute("INSERT INTO alerts (user_id, train, station, day, next_check, destination, be_there_by) VALUES (?, ?, ?, ?, ?, ?, ?) "
@@ -143,7 +149,7 @@ def add_alert():
     return jsonify({"first_email": check.isoformat()}), 201
 
 
-@accounts.route("/api/alerts/<int:number>", methods=["DELETE"])
+@accounts.route("/api/alerts/<int(max=2147483647):number>", methods=["DELETE"])
 def delete_alert(number):
     with database() as db:
         gone = db.execute("DELETE FROM alerts WHERE id = ? AND user_id = ?", [number, session["user_id"]]).rowcount

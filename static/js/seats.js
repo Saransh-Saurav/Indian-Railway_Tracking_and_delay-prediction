@@ -21,9 +21,9 @@ async function showSeats(button, train, from, to, day, travelClass) {
   });
 }
 
-// "GNWL84/WL36" means 84 people were ever on the list, and a new passenger would now be number 36
+// "GNWL84/WL36", or "GNWL 84/WL 36", means 84 people were ever on the list, and a new passenger would now be number 36
 function seatText({ status, type }) {
-  if (type === 'WAITLIST') return `Waitlist ${status.match(/WL(\d+)$/)?.[1] ?? status}`;
+  if (type === 'WAITLIST') return `Waitlist ${status.match(/WL\s*(\d+)$/)?.[1] ?? status}`;
   if (type === 'REGRET') return 'No booking';
   return status.replace(/-0*/, ' ');
 }

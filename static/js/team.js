@@ -14,6 +14,7 @@ async function runTeam(button, result, url, cards) {
   const show = html => result.firstChild.insertAdjacentHTML('beforeend', html);
   try {
     const reply = await fetch(url);
+    if (!reply.ok) return show(errBox('The team could not start', parseSafe(await reply.text()).error));
     const reader = reply.body.pipeThrough(new TextDecoderStream()).getReader();
     let text = '';
     for (let part; !(part = await reader.read()).done;) {

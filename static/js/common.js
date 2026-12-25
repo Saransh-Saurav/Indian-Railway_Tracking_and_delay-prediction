@@ -30,7 +30,7 @@ const loader = text => `
 const parseSafe = text => JSON.parse(text, (key, value) => typeof value === 'string' ? escapeHTML(value) : value);
 
 async function getJSON(url) {
-  const data = parseSafe(await (await fetch(url)).text());
+  const data = await fetch(url).then(reply => reply.text()).then(parseSafe).catch(() => ({ error: 'The website did not answer. Please check your connection and try again.' }));
   if (data.error) throw new Error(data.error);
   return data;
 }

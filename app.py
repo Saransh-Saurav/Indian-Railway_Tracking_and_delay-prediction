@@ -263,7 +263,7 @@ def stream(team, *case):
                 yield json.dumps(step) + "\n"
             if "could not be checked" not in str(done):  # an incomplete answer is worth another try
                 finished[key] = done
-        except (requests.RequestException, KeyError, ValueError) as problem:
+        except (requests.RequestException, LookupError, TypeError, ValueError) as problem:
             app.logger.warning("The AI team stopped: %r", problem)
             yield json.dumps({"error": "A service did not answer, or its free limit is used up. Please try again in a minute."}) + "\n"
 
