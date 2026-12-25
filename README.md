@@ -212,7 +212,7 @@ python -m pytest
 
 > Sign-in and email alerts need a server that keeps running and keeps its files. Vercel does neither, so there they need a hosted database and an outside scheduler.
 
-The `vercel.json` file handles all routing configuration automatically.
+After that, every push to `main` updates the site by itself, and other branches get a separate preview. `vercel.json` sets the routing and `.python-version` the Python version.
 
 ---
 

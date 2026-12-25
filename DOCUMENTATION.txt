@@ -10,23 +10,28 @@ follow it. Readers who want to look inside will find the matching files at the
 end of each feature. For installation steps, see README.md.
 
 Contents
-   1.  What the application does
-   2.  Station and train search
-   3.  Finding trains between two stations
-   4.  Trains from nearby stations
-   5.  Live running status
-   6.  Delay forecast
-   7.  PNR status
-   8.  Recent searches and quick routes
-   9.  Rail map
-  10.  What happens when something goes wrong
-  11.  Saving API requests
-  12.  Privacy and security
-  13.  Where the data comes from
-  14.  How the parts fit together
-  15.  Testing
-  16.  Known limits
-  17.  Words used in this document
+    1.  What the application does
+    2.  Station and train search
+    3.  Finding trains between two stations
+    4.  Trains from nearby stations
+    5.  Live running status
+    6.  Delay forecast
+    7.  PNR status
+    8.  Recent searches and quick routes
+    9.  Rail map
+   10.  AI detective
+   11.  AI planner
+   12.  Signing in and the Journey Guardian
+   13.  Tools for AI apps (MCP server)
+   14.  What happens when something goes wrong
+   15.  Saving API requests
+   16.  Privacy and security
+   17.  Where the data comes from
+   18.  How the parts fit together
+   19.  Putting it online
+   20.  Testing
+   21.  Known limits
+   22.  Words used in this document
 
 
 1. WHAT THE APPLICATION DOES
@@ -671,7 +676,30 @@ in the running application. An earlier version prepared them in two places that
 had drifted apart, which made its forecasts unreliable.
 
 
-19. TESTING
+19. PUTTING IT ONLINE
+
+The website runs on Vercel, at railway-delay-prediction.vercel.app. Vercel watches
+the GitHub repository:
+
+   push to the main branch      the public website is rebuilt in a few minutes
+   push to another branch       a separate preview is built, and the public website
+                                does not change
+
+If a build fails, the previous version stays online.
+
+The secret keys are not on GitHub, so they are typed once in the Vercel dashboard,
+under Settings, Environment Variables: RAPIDAPI_KEY, RAILAPI_KEY, IRCTC_DEV_KEY and
+GEMINI_API_KEY. A changed key is used only after a new deployment. Every visitor
+shares the same monthly allowance of requests.
+
+Vercel starts the program when somebody visits and stops it afterwards, and it cannot
+save files. For this reason signing in and email alerts work only on a computer or
+server that keeps running. Remembered answers are also lost more often.
+
+Files: vercel.json, requirements.txt, .python-version
+
+
+20. TESTING
 
 The project has 124 automated checks. They confirm, among other things, that:
 
@@ -692,7 +720,7 @@ The checks use a stand-in for the outside services, so they are free to run and
 work without an internet connection.
 
 
-20. KNOWN LIMITS
+21. KNOWN LIMITS
 
    - Trips with a change cover at most two changes.
    - Tickets cannot be booked, and seat numbers are unofficial.
@@ -705,7 +733,7 @@ work without an internet connection.
      Check official sources before travelling.
 
 
-21. WORDS USED IN THIS DOCUMENT
+22. WORDS USED IN THIS DOCUMENT
 
    API          A way for one program to ask another for information.
    IRCTC        The company that sells Indian railway tickets online.
