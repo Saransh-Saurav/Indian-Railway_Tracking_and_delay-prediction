@@ -1,7 +1,8 @@
-# Only for the build scripts and the tests
+# Only for the build scripts, the tests and mcp_server.py
 -r requirements.txt
 pandas
 pyarrow
 pytest
+mcp>=2.4,<3
 pyshp
 shapely

@@ -48,6 +48,10 @@ A full-featured Indian Railway tracking web app with **PNR status checking**, **
 - When it is serious, the Guardian calls the AI team that can help: the Detective explains the delay, and the Trip team finds another train
 - Tells you when a refund is possible, and what to do before the train leaves
 
+### 🔌 MCP Server
+- Nine railway tools for AI apps such as Claude, including both AI agent teams
+- Read-only, runs on your own computer, and leaves out everything personal
+
 ### 🗺️ Rail Map
 - 8,873 stations and the railway network on a satellite or dark map
 - Moving trains with small train icons, at positions estimated from the timetable and usual delays
@@ -98,6 +102,7 @@ Average error on 300,000 records from January and February 2026, using only earl
 ├── detective.py         # AI agent team that investigates delays
 ├── trip.py              # AI agent team that plans a trip
 ├── guardian.py          # Calls the right team when a watched train is in trouble
+├── mcp_server.py        # The same tools for AI apps
 ├── rakes.py             # Which train brings another train's coaches
 ├── build_rakes.py       # Finds those coach links in past delays
 ├── sources.py           # Outside services
@@ -161,6 +166,18 @@ Average error on 300,000 records from January and February 2026, using only earl
    python app.py
    ```
    Open [http://localhost:5000](http://localhost:5000) in your browser.
+
+---
+
+## 🔌 Connecting an AI App (MCP)
+
+Install the extra packages with `pip install -r requirements-dev.txt`. Then, for Claude Code, run this with the full paths of your own folder:
+
+```bash
+claude mcp add railway --scope user -- "/path/to/venv/python" "/path/to/mcp_server.py"
+```
+
+Other apps ask for the same two things: the command (Python) and its argument (`mcp_server.py`). Then ask, for example, "Which trains go from Darbhanga to Delhi tomorrow, and which is least likely to be late?"
 
 ---
 

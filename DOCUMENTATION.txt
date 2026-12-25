@@ -513,7 +513,37 @@ Files: accounts.py (sign-in), alerts.py (watching and emails), guardian.py (call
 the teams), database.py, static/js/alerts.js, app.db
 
 
-13. WHAT HAPPENS WHEN SOMETHING GOES WRONG
+13. TOOLS FOR AI APPS (MCP SERVER)
+
+MCP, the Model Context Protocol, is a common way for AI apps to use outside tools.
+With it, an app such as Claude can answer "is my train late?" by using this
+project's data, without opening the website.
+
+   AI app  --  starts mcp_server.py and asks "which tools do you have?"
+           --  chooses a tool from its name and description
+           --  sends the details, and receives the answer
+
+The tools:
+
+   find                station codes and train numbers from a name
+   trains_between      direct trains, with the delay the model expects
+   live_status         where a train is, and its next stops
+   station_board       arrivals and departures at a station
+   delay_forecast      the machine-learning forecast
+   fares_and_seats     fares of every class, and seats in one class
+   official_notices    cancelled, diverted and rescheduled trains
+   why_late            the AI Detective team
+   plan_trip           the AI Planner team
+
+Every tool only reads information. PNR checks, accounts and emails are not offered,
+because they are personal. The server runs on your own computer, is started by the AI
+app and cannot be reached from the internet. It uses the same keys, free limits and
+data files as the website. README.md explains how to connect it.
+
+Files: mcp_server.py, tests/test_mcp.py
+
+
+14. WHAT HAPPENS WHEN SOMETHING GOES WRONG
 
 Errors are explained in plain language in the place where the result would have
 been:
@@ -531,7 +561,7 @@ If live information is unavailable, the delay tab uses its forecast instead of
 showing an error.
 
 
-14. SAVING API REQUESTS
+15. SAVING API REQUESTS
 
 Live railway information comes from a service whose free plan allows 500 requests
 a month, so the application avoids asking for the same thing twice:
@@ -551,7 +581,7 @@ Failed requests are not remembered, so a temporary fault does not linger.
 Remembered answers are kept in the server's memory and are lost when it restarts.
 
 
-15. PRIVACY AND SECURITY
+16. PRIVACY AND SECURITY
 
    - The AI receives the train, station, times, facts about trains, and the words
      typed into the AI Planner. The page asks people to leave out names and PNR
@@ -568,7 +598,7 @@ Remembered answers are kept in the server's memory and are lost when it restarts
      so it cannot run code in the visitor's browser.
 
 
-16. WHERE THE DATA COMES FROM
+17. WHERE THE DATA COMES FROM
 
    RailRadar API            train searches and live running status
    RapidAPI PNR service     PNR status
@@ -585,7 +615,7 @@ about 13 MB. The build_data.py program repeats this step when newer data is
 needed, and train_delay_model.py then retrains the model.
 
 
-17. HOW THE PARTS FIT TOGETHER
+18. HOW THE PARTS FIT TOGETHER
 
    Browser            the page, styles, and one script for each tab
       |
@@ -610,15 +640,16 @@ outside services when needed.
    build_map.py            prepares station positions, routes and lines
    build_borders.py        prepares the national and state borders
    train_delay_model.py    tests and trains the model
+   mcp_server.py           the same data and AI teams, for AI apps
 
 The model's inputs are prepared by a single function, used both in training and
 in the running application. An earlier version prepared them in two places that
 had drifted apart, which made its forecasts unreliable.
 
 
-18. TESTING
+19. TESTING
 
-The project has 113 automated checks. They confirm, among other things, that:
+The project has 122 automated checks. They confirm, among other things, that:
 
    - common searches and old station names find the right place
    - every station code in the city groups is real
@@ -637,7 +668,7 @@ The checks use a stand-in for the outside services, so they are free to run and
 work without an internet connection.
 
 
-19. KNOWN LIMITS
+20. KNOWN LIMITS
 
    - Trips with a change cover at most two changes.
    - Tickets cannot be booked, and seat numbers are unofficial.
@@ -650,7 +681,7 @@ work without an internet connection.
      Check official sources before travelling.
 
 
-20. WORDS USED IN THIS DOCUMENT
+21. WORDS USED IN THIS DOCUMENT
 
    API          A way for one program to ask another for information.
    IRCTC        The company that sells Indian railway tickets online.
